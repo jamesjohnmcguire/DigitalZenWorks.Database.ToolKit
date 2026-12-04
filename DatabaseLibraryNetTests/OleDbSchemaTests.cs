@@ -8,6 +8,7 @@ namespace DigitalZenWorks.Database.ToolKit.Tests;
 
 using System;
 using System.Data.OleDb;
+using System.Data.SQLite;
 using System.IO;
 using System.Runtime.Versioning;
 using NUnit.Framework;
@@ -105,6 +106,66 @@ internal sealed class OleDbSchemaTests
 		Assert.That(
 			table.Columns["id"].ColumnType, Is.EqualTo(ColumnType.AutoNumber));
 		Assert.That(table.Columns["id"].Primary, Is.True);
+	}
+
+	/// <summary>
+	/// SQLite generates keys only for Access columns declared as AutoNumber.
+	/// </summary>
+	/// <param name="declaration">The Access key declaration.</param>
+	/// <param name="generatesKey">Whether SQLite generates the key.</param>
+	[TestCase("COUNTER PRIMARY KEY", true)]
+	[TestCase("INTEGER PRIMARY KEY", false)]
+	public void SqliteExportPreservesKeyGeneration(
+		string declaration, bool generatesKey)
+	{
+		CreateTable(declaration);
+		string schemaFile = Path.Combine(testDirectory, "schema.sql");
+
+		bool exported = DataDefinitionOleDb.ExportSchema(
+			databaseFile, schemaFile, toSqlite: true);
+
+		Assert.That(exported, Is.True);
+
+		string sql = File.ReadAllText(schemaFile);
+		using SQLiteConnection sqlite = new("Data Source=:memory:");
+		sqlite.Open();
+#pragma warning disable CA2100 // Replay DDL from the test fixture.
+		using SQLiteCommand command = new(sql, sqlite);
+#pragma warning restore CA2100
+		command.ExecuteNonQuery();
+
+		command.CommandText =
+			"INSERT INTO [Detection Table] (ordinaryNumber) VALUES (1)";
+		Exception omittedKeyError = null;
+
+		try
+		{
+			command.ExecuteNonQuery();
+		}
+		catch (SQLiteException exception)
+		{
+			omittedKeyError = exception;
+		}
+
+		command.CommandText =
+			"INSERT INTO [Detection Table] (id, ordinaryNumber) VALUES (42, 2)";
+		int rowsWithExplicitKey = command.ExecuteNonQuery();
+
+		using (Assert.EnterMultipleScope())
+		{
+			if (generatesKey == true)
+			{
+				Assert.That(omittedKeyError, Is.Null);
+			}
+			else
+			{
+				Assert.That(omittedKeyError, Is.TypeOf<SQLiteException>());
+				Assert.That(
+					omittedKeyError?.Message, Does.Contain("NOT NULL"));
+			}
+
+			Assert.That(rowsWithExplicitKey, Is.EqualTo(1));
+		}
 	}
 
 	private void CreateTable(string declaration)
