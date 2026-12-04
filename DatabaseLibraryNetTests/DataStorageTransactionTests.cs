@@ -1,0 +1,117 @@
+//////////////////////////////////////////////////////////////////////////////
+// <copyright file="DataStorageTransactionTests.cs" company="Digital Zen Works">
+// Copyright © 2006 - 2026 James John McGuire.
+// </copyright>
+//////////////////////////////////////////////////////////////////////////////
+
+namespace DigitalZenWorks.Database.ToolKit.Tests;
+
+using System;
+using System.Data.SQLite;
+using System.IO;
+using NUnit.Framework;
+
+/// <summary>
+/// Verifies that transaction failures prevent partial writes.
+/// </summary>
+[TestFixture]
+internal sealed class DataStorageTransactionTests
+{
+	/// <summary>
+	/// A failed SELECT invalidates the transaction and prevents later writes
+	/// from committing on their own.
+	/// </summary>
+	/// <param name="useInsert">
+	/// Whether to use Insert for the later write.
+	/// </param>
+	[TestCase(false, TestName = "FailedSelectRejectsExecuteNonQuery")]
+	[TestCase(true, TestName = "FailedSelectRejectsInsert")]
+	public void FailedSelectPreventsPartialCommit(bool useInsert)
+	{
+		// Arrange
+		string databasePath = Path.GetTempFileName();
+		try
+		{
+			string connectionString =
+				"Data Source=" + databasePath + ";Pooling=False";
+			using DataStorage database = new(
+				DatabaseType.SQLite, connectionString);
+			bool tableCreated = database.ExecuteNonQuery(
+				"CREATE TABLE Entries (id INTEGER NOT NULL)");
+
+			Assert.That(tableCreated, Is.True);
+
+			database.BeginTransaction();
+			bool firstWrite = database.ExecuteNonQuery(
+				"INSERT INTO Entries VALUES (1)");
+
+			Assert.That(firstWrite, Is.True);
+
+			const string laterWrite = "INSERT INTO Entries VALUES (2)";
+			Action write;
+
+			if (useInsert)
+			{
+				write = () => database.Insert(laterWrite);
+			}
+			else
+			{
+				write = () => database.ExecuteNonQuery(laterWrite);
+			}
+
+			Exception selectError = CaptureTransactionError(
+				() => database.GetDataSet("SELECT * FROM MissingTable"));
+			Exception writeError = CaptureTransactionError(write);
+
+			long committedRows = CountCommittedRows(connectionString);
+
+			Exception commitError = CaptureTransactionError(
+				database.CommitTransaction);
+
+			using (Assert.EnterMultipleScope())
+			{
+				Assert.That(selectError, Is.TypeOf<SQLiteException>());
+				Assert.That(
+					writeError, Is.InstanceOf<InvalidOperationException>());
+				Assert.That(
+					committedRows,
+					Is.Zero,
+					"No writes should be visible to a separate connection.");
+				Assert.That(
+					commitError, Is.InstanceOf<InvalidOperationException>());
+			}
+		}
+		finally
+		{
+			File.Delete(databasePath);
+		}
+	}
+
+	private static Exception CaptureTransactionError(Action operation)
+	{
+		Exception error = null;
+		try
+		{
+			operation();
+		}
+		catch (Exception exception) when (exception is SQLiteException
+			or InvalidOperationException or ArgumentException)
+		{
+			error = exception;
+		}
+
+		return error;
+	}
+
+	private static long CountCommittedRows(string connectionString)
+	{
+		using SQLiteConnection connection = new(connectionString);
+		connection.Open();
+		using SQLiteCommand command = connection.CreateCommand();
+		command.CommandText = "SELECT COUNT(*) FROM Entries";
+
+		long count = (long)command.ExecuteScalar();
+
+		return count;
+	}
+}
