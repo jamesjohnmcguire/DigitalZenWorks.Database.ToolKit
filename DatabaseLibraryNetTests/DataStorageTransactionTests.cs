@@ -28,7 +28,6 @@ internal sealed class DataStorageTransactionTests
 	[TestCase(true, TestName = "FailedSelectRejectsInsert")]
 	public void FailedSelectPreventsPartialCommit(bool useInsert)
 	{
-		// Arrange
 		string databasePath = Path.GetTempFileName();
 		try
 		{
@@ -87,6 +86,53 @@ internal sealed class DataStorageTransactionTests
 		}
 	}
 
+	/// <summary>
+	/// Explicitly resetting a failed transaction allows a new commit.
+	/// </summary>
+	/// <param name="resetWithRollback">
+	/// Whether to reset with RollbackTransaction before the next write.
+	/// </param>
+	[TestCase(true, TestName = "RollbackResetsFailedTransaction")]
+	[TestCase(false, TestName = "BeginResetsFailedTransaction")]
+	public void ExplicitResetAllowsAnotherCommit(bool resetWithRollback)
+	{
+		string databasePath = Path.GetTempFileName();
+		try
+		{
+			string connectionString =
+				"Data Source=" + databasePath + ";Pooling=False";
+			using DataStorage database = new(
+				DatabaseType.SQLite, connectionString);
+			database.ExecuteNonQuery(
+				"CREATE TABLE Entries (id INTEGER NOT NULL)");
+			database.BeginTransaction();
+			database.ExecuteNonQuery("INSERT INTO Entries VALUES (1)");
+			Assert.That(
+				() => database.GetDataSet("SELECT * FROM MissingTable"),
+				Throws.TypeOf<SQLiteException>());
+
+			if (resetWithRollback)
+			{
+				database.RollbackTransaction();
+				database.Insert("INSERT INTO Entries VALUES (2)");
+			}
+			else
+			{
+				database.BeginTransaction();
+				database.ExecuteNonQuery("INSERT INTO Entries VALUES (2)");
+				database.CommitTransaction();
+			}
+
+			long committedRows = CountCommittedRows(connectionString);
+
+			Assert.That(committedRows, Is.EqualTo(1));
+		}
+		finally
+		{
+			File.Delete(databasePath);
+		}
+	}
+
 	private static Exception CaptureTransactionError(Action operation)
 	{
 		Exception error = null;
@@ -94,8 +140,11 @@ internal sealed class DataStorageTransactionTests
 		{
 			operation();
 		}
-		catch (Exception exception) when (exception is SQLiteException
-			or InvalidOperationException or ArgumentException)
+		catch (Exception exception) when
+		(
+			exception is SQLiteException or
+			InvalidOperationException or ArgumentException
+		)
 		{
 			error = exception;
 		}

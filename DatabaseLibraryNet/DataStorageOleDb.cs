@@ -174,7 +174,7 @@ public class DataStorageOleDb(string connectionString)
 		}
 		catch (Exception exception)
 		{
-			RollbackTransaction();
+			AbortTransaction();
 
 			string message = Strings.Exception + exception;
 			Log.Error(message);
