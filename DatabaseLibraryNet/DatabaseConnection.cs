@@ -54,12 +54,18 @@ public class DatabaseConnection : IDisposable
 	}
 
 	/// <summary>
-	/// Begin transaction.
+	/// Opens the connection if needed and begins a transaction.
 	/// </summary>
-	/// <returns>The transaction object.</returns>
+	/// <returns>The transaction object, owned by the caller.</returns>
 	public IDbTransaction BeginTransaction()
 	{
-		IDbTransaction transaction = connection!.BeginTransaction();
+		IDbConnection databaseConnection = connection!;
+		if (databaseConnection.State == ConnectionState.Closed)
+		{
+			databaseConnection.Open();
+		}
+
+		IDbTransaction transaction = databaseConnection.BeginTransaction();
 
 		return transaction;
 	}
