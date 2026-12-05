@@ -549,19 +549,48 @@ public class SqlWriter
 		sql += DefaultLineEnding + "(" + DefaultLineEnding;
 
 		SortedList<int, Column> columns = GetOrdinalSortedColumns(table);
+		List<string> primaryKeyColumns = [];
+
+		foreach (Column column in columns.Values)
+		{
+			if (column.Primary == true)
+			{
+				primaryKeyColumns.Add("\"" + column.Name + "\"");
+			}
+		}
+
+		bool hasCompositePrimaryKey = primaryKeyColumns.Count > 1;
 
 		for (int index = 0; index < columns.Count; index++)
 		{
 			Column column = columns.Values[index];
 
-			bool isLastColumn = false;
+			bool isLastColumn =
+				index == columns.Count - 1 &&
+				hasCompositePrimaryKey == false &&
+				foreignKeys.Count == 0;
 
-			if (index == columns.Count - 1 && foreignKeys.Count == 0)
+			if (hasCompositePrimaryKey == true && column.Primary == true)
 			{
-				isLastColumn = true;
+				sql += GetColumnSql(column, isLastColumn, false);
+			}
+			else
+			{
+				sql += GetColumnSql(column, isLastColumn);
+			}
+		}
+
+		if (hasCompositePrimaryKey == true)
+		{
+			string keyColumns = string.Join(", ", primaryKeyColumns);
+			sql += "\tPRIMARY KEY (" + keyColumns + ")";
+
+			if (foreignKeys.Count > 0)
+			{
+				sql += ",";
 			}
 
-			sql += GetColumnSql(column, isLastColumn);
+			sql += DefaultLineEnding;
 		}
 
 		// These seem to be in reverse order.
@@ -705,50 +734,7 @@ public class SqlWriter
 	{
 		ArgumentGuard.ThrowIfNull(column, nameof(column));
 
-		string sql = "\t\"" + column.Name + "\"";
-
-		string columnType = GetColumnTypeText(column);
-		sql += columnType;
-
-		if (column.Unique)
-		{
-			sql += " UNIQUE";
-		}
-
-		if (column.ColumnType == ColumnType.AutoNumber)
-		{
-			sql += GetIdentityKeywordText(column);
-		}
-
-		bool autoIncrement = column.Primary == true &&
-			columnType.Equals(" INTEGER", StringComparison.Ordinal);
-
-		if (column.Nullable == false && autoIncrement == false)
-		{
-			sql += " NOT NULL";
-		}
-
-		if (column.Primary == true)
-		{
-			sql += " PRIMARY KEY";
-
-			if (autoIncrement == true)
-			{
-				sql += " AUTOINCREMENT";
-			}
-		}
-
-		if (!string.IsNullOrWhiteSpace(column.DefaultValue))
-		{
-			sql += " DEFAULT " + column.DefaultValue;
-		}
-
-		if (isLast == false)
-		{
-			sql += ",";
-		}
-
-		sql += DefaultLineEnding;
+		string sql = GetColumnSql(column, isLast, true);
 
 		return sql;
 	}
@@ -1117,5 +1103,58 @@ public class SqlWriter
 		}
 
 		return dataItem;
+	}
+
+	private string GetColumnSql(
+		Column column, bool isLast, bool useInlinePrimaryKey)
+	{
+		string sql = "\t\"" + column.Name + "\"";
+
+		string columnType = GetColumnTypeText(column);
+		sql += columnType;
+
+		if (column.Unique)
+		{
+			sql += " UNIQUE";
+		}
+
+		if (column.ColumnType == ColumnType.AutoNumber)
+		{
+			sql += GetIdentityKeywordText(column);
+		}
+
+		bool autoIncrement =
+			useInlinePrimaryKey == true &&
+			column.Primary == true &&
+			columnType.Equals(" INTEGER", StringComparison.Ordinal);
+
+		if (column.Nullable == false && autoIncrement == false)
+		{
+			sql += " NOT NULL";
+		}
+
+		if (useInlinePrimaryKey == true && column.Primary == true)
+		{
+			sql += " PRIMARY KEY";
+
+			if (autoIncrement == true)
+			{
+				sql += " AUTOINCREMENT";
+			}
+		}
+
+		if (!string.IsNullOrWhiteSpace(column.DefaultValue))
+		{
+			sql += " DEFAULT " + column.DefaultValue;
+		}
+
+		if (isLast == false)
+		{
+			sql += ",";
+		}
+
+		sql += DefaultLineEnding;
+
+		return sql;
 	}
 }
