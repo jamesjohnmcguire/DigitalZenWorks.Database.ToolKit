@@ -720,13 +720,22 @@ public class SqlWriter
 			sql += GetIdentityKeywordText(column);
 		}
 
-		if (column.Primary == true)
-		{
-			sql += " PRIMARY KEY AUTOINCREMENT";
-		}
-		else if (column.Nullable == false)
+		bool autoIncrement = column.Primary == true &&
+			columnType.Equals(" INTEGER", StringComparison.Ordinal);
+
+		if (column.Nullable == false && autoIncrement == false)
 		{
 			sql += " NOT NULL";
+		}
+
+		if (column.Primary == true)
+		{
+			sql += " PRIMARY KEY";
+
+			if (autoIncrement == true)
+			{
+				sql += " AUTOINCREMENT";
+			}
 		}
 
 		if (!string.IsNullOrWhiteSpace(column.DefaultValue))
