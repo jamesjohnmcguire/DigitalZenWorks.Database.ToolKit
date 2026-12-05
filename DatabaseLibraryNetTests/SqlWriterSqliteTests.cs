@@ -113,6 +113,32 @@ internal sealed class SqlWriterSqliteTests
 	}
 
 	/// <summary>
+	/// A separate AutoNumber column cannot use SQLite's rowid generation.
+	/// </summary>
+	[Test]
+	public void RejectsAutoNumberOutsidePrimaryKey()
+	{
+		Table table = new("Entries");
+		Column key =
+			new("code", ColumnType.VarChar, 20, false, false, null, 1);
+		key.Primary = true;
+		table.AddColumn(key);
+
+		Column sequence =
+			new("sequenceId", ColumnType.AutoNumber, 0, false, false, null, 2);
+		table.AddColumn(sequence);
+
+		NotSupportedException error = Assert.Throws<NotSupportedException>(
+			() => writer.GetTableCreateStatement(table));
+
+		using (Assert.EnterMultipleScope())
+		{
+			Assert.That(error.Message, Does.Contain("Entries"));
+			Assert.That(error.Message, Does.Contain("sequenceId"));
+		}
+	}
+
+	/// <summary>
 	/// What: columns are emitted in ordinal Position order, not
 	/// Dictionary insertion/iteration order.
 	/// How: builds the Products table (whose fixture columns are added
