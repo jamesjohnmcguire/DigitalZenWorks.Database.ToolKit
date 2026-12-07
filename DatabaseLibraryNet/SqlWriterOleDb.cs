@@ -53,16 +53,22 @@ public class SqlWriterOleDb : SqlWriter
 
 		SortedList<int, Column> columns = GetOrdinalSortedColumns(table);
 
-		foreach (KeyValuePair<int, Column> entry in columns)
-		{
-			Column column = entry.Value;
+		string primaryKeys = GetPrimaryKeysSql(columns);
+		bool hasConstraints = !string.IsNullOrWhiteSpace(primaryKeys) ||
+			foreignKeys.Count > 0;
 
-			sql += GetColumnSql(column, false);
+		for (int index = 0; index < columns.Count; index++)
+		{
+			Column column = columns.Values[index];
+
+			// Only separate the last column when a constraint follows it.
+			bool isLastItem =
+				index == columns.Count - 1 && hasConstraints == false;
+
+			sql += GetColumnSql(column, isLastItem);
 		}
 
 		bool isPrimaryKeyAdded = false;
-
-		string primaryKeys = GetPrimaryKeysSql(columns);
 
 		if (!string.IsNullOrWhiteSpace(primaryKeys))
 		{
@@ -90,10 +96,13 @@ public class SqlWriterOleDb : SqlWriter
 			sql += GetForeignKeySql(foreignKey, isLastKey);
 		}
 
-		sql += string.Format(
-			CultureInfo.InvariantCulture,
-			"{0});",
-			Environment.NewLine);
+		// Constraint clauses do not end with a line break, but columns do.
+		if (hasConstraints == true)
+		{
+			sql += Environment.NewLine;
+		}
+
+		sql += ");";
 
 		if (isLast == false)
 		{

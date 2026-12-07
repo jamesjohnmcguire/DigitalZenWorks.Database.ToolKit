@@ -6,6 +6,7 @@
 
 namespace DigitalZenWorks.Database.ToolKit.Tests;
 
+using System;
 using NUnit.Framework;
 
 /// <summary>
@@ -41,6 +42,57 @@ internal sealed class SqlWriterOleDbTests
 				Is.EqualTo(1),
 				"Only one primary key constraint may be emitted.");
 		}
+	}
+
+	/// <summary>
+	/// A table without keys ends its last column without a comma.
+	/// </summary>
+	[Test]
+	public void TableWithoutKeysHasNoTrailingComma()
+	{
+		Table table = new("Entries");
+		Column column = new(
+			"label", ColumnType.VarChar, 20, false, true, null, 1);
+		table.AddColumn(column);
+
+		string sql = new SqlWriterOleDb().GetTableCreateStatement(
+			table, isLast: true);
+
+		string newLine = Environment.NewLine;
+		string expected = "CREATE TABLE [Entries] (" + newLine +
+			"\t[label] VARCHAR(20)" + newLine +
+			");";
+
+		Assert.That(sql, Is.EqualTo(expected));
+	}
+
+	/// <summary>
+	/// A table with only foreign keys still separates its last column from
+	/// the constraint.
+	/// </summary>
+	[Test]
+	public void TableWithOnlyForeignKeySeparatesConstraint()
+	{
+		Table table = new("Orders");
+		Column column = new(
+			"productId", ColumnType.Number, 0, false, true, null, 1);
+		table.AddColumn(column);
+		table.ForeignKeys.Add(ForeignKey.Create(
+			"FK_Orders_Products",
+			"Products",
+			"id",
+			"Orders",
+			"productId",
+			ConstraintAction.NoAction,
+			ConstraintAction.NoAction));
+
+		string sql = new SqlWriterOleDb().GetTableCreateStatement(table);
+
+		Assert.That(
+			sql,
+			Does.Contain(
+				"\t[productId] INTEGER," + Environment.NewLine +
+				"\tCONSTRAINT"));
 	}
 
 	/// <summary>

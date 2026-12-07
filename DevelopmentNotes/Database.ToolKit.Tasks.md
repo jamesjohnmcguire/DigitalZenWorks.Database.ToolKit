@@ -2,10 +2,9 @@
 
 One focused commit per item, each with its regression test.
 
-1. SqlWriterOleDb: emit one `CONSTRAINT PrimaryKey PRIMARY KEY ([a], [b])` for composite keys instead of one same-named constraint per column.
-2. SqlWriterOleDb: a table with no primary key and no foreign keys leaves a trailing comma before `);`.
-3. DatabaseUtilities: CSV export never closes the quote on the last field (header and rows) and does not double embedded quotes.
-4. Bump `Version` and `FileVersion` to 1.4.1.
+1. SqlWriterOleDb: a table with no primary key and no foreign keys leaves a trailing comma before `);`.
+2. DatabaseUtilities: CSV export never closes the quote on the last field (header and rows) and does not double embedded quotes.
+3. Bump `Version` and `FileVersion` to 1.4.1.
 
 Done:
 
@@ -16,6 +15,7 @@ Done:
 - `GetConstraints` reads foreign keys through the shared schema helper, so they are not lost after an earlier schema read.
 - `FormatColumnFromDataRow` passes flags and length to `GetColumnType` in signature order.
 - `OleDbSchema` detects Memo columns by the `DBCOLUMNFLAGS_ISLONG` flag.
+- `SqlWriterOleDb` emits one primary-key constraint listing every key column.
 
 ## Bug findings (December 2026 review)
 
