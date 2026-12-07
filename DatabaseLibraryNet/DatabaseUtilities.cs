@@ -75,12 +75,8 @@ public static class DatabaseUtilities
 
 			for (int index = 0; index < columnCount; index++)
 			{
-				file.Write("\"");
-				file.Write(table.Columns[index]);
-				if (index < columnCount - 1)
-				{
-					file.Write("\", ");
-				}
+				bool isLast = index == columnCount - 1;
+				WriteCsvField(file, table.Columns[index].ColumnName, isLast);
 			}
 
 			file.Write(file.NewLine);
@@ -187,15 +183,40 @@ public static class DatabaseUtilities
 	private static void WriteColumnToCsvFile(
 		DataRow row, TextWriter file, int columnCount, int index)
 	{
-		file.Write("\"");
+		string value = string.Empty;
+
 		if (!row.IsNull(index))
 		{
-			file.Write(row[index].ToString());
+			value = row[index].ToString();
 		}
 
-		if (index < columnCount - 1)
+		bool isLast = index == columnCount - 1;
+		WriteCsvField(file, value, isLast);
+	}
+
+	/// <summary>
+	/// Writes one quoted CSV field, doubling any quotes inside the value.
+	/// </summary>
+	/// <param name="file">The text writer receiving the CSV content.</param>
+	/// <param name="value">The field value to write.</param>
+	/// <param name="isLast">Whether this is the last field in the line.
+	/// Other fields are followed by a separator.</param>
+	private static void WriteCsvField(
+		TextWriter file, string value, bool isLast)
+	{
+#if NETSTANDARD2_1_OR_GREATER || NET5_0_OR_GREATER
+		string escaped = value.Replace("\"", "\"\"", StringComparison.Ordinal);
+#else
+		string escaped = value.Replace("\"", "\"\"");
+#endif
+
+		file.Write("\"");
+		file.Write(escaped);
+		file.Write("\"");
+
+		if (isLast == false)
 		{
-			file.Write("\", ");
+			file.Write(", ");
 		}
 	}
 }
