@@ -113,6 +113,28 @@ internal sealed class SqlWriterSqliteTests
 	}
 
 	/// <summary>
+	/// Ordinary keys use a table constraint and retain their column types.
+	/// </summary>
+	/// <param name="type">The source column type.</param>
+	/// <param name="sqlType">The expected SQLite column type.</param>
+	[TestCase(ColumnType.VarChar, "TEXT")]
+	[TestCase(ColumnType.Integer, "INT")]
+	public void OrdinaryPrimaryKeyUsesTableConstraint(
+		ColumnType type, string sqlType)
+	{
+		Table table = new("Entries");
+		Column column = new("code", type, 20, false, false, null, 1);
+		column.Primary = true;
+		table.AddColumn(column);
+		string expected =
+			"\t\"code\" " + sqlType + " NOT NULL,\n\tPRIMARY KEY (\"code\")\n);";
+
+		string sql = writer.GetTableCreateStatement(table);
+
+		Assert.That(sql, Does.Contain(expected));
+	}
+
+	/// <summary>
 	/// A separate AutoNumber column cannot use SQLite's rowid generation.
 	/// </summary>
 	[Test]
