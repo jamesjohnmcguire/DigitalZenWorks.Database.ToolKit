@@ -543,10 +543,7 @@ public class SqlWriter
 
 		Collection<ForeignKey> foreignKeys = table.ForeignKeys;
 
-		string sql = string.Format(
-			CultureInfo.InvariantCulture,
-			"CREATE TABLE \"{0}\"",
-			table.Name);
+		string sql = "CREATE TABLE " + QuoteSchemaIdentifier(table.Name);
 		sql += DefaultLineEnding + "(" + DefaultLineEnding;
 
 		SortedList<int, Column> columns = GetOrdinalSortedColumns(table);
@@ -618,6 +615,16 @@ public class SqlWriter
 		}
 
 		return sqlStatements;
+	}
+
+	/// <summary>
+	/// Quotes an identifier for a schema statement.
+	/// </summary>
+	/// <param name="identifier">The raw identifier.</param>
+	/// <returns>The quoted identifier.</returns>
+	internal virtual string QuoteSchemaIdentifier(string identifier)
+	{
+		return "\"" + identifier + "\"";
 	}
 
 	/// <summary>
@@ -707,7 +714,7 @@ public class SqlWriter
 	{
 		ArgumentGuard.ThrowIfNull(column, nameof(column));
 
-		string sql = "\t\"" + column.Name + "\"";
+		string sql = "\t" + QuoteSchemaIdentifier(column.Name);
 
 		string columnType = GetColumnTypeText(column);
 		sql += columnType;
@@ -890,18 +897,18 @@ public class SqlWriter
 		const string references = "REFERENCES";
 
 		const string statement =
-			"\t{0} \"{1}\" {2}(\"{3}\") {4} \"{5}\"(\"{6}\")";
+			"\t{0} {1} {2}({3}) {4} {5}({6})";
 
 		string sql = string.Format(
 			CultureInfo.InvariantCulture,
 			statement,
 			constraint,
-			foreignKey.Name,
+			QuoteSchemaIdentifier(foreignKey.Name),
 			key,
-			foreignKey.ReferencingColumn,
+			QuoteSchemaIdentifier(foreignKey.ReferencingColumn),
 			references,
-			foreignKey.ReferencedTable,
-			foreignKey.ReferencedColumn);
+			QuoteSchemaIdentifier(foreignKey.ReferencedTable),
+			QuoteSchemaIdentifier(foreignKey.ReferencedColumn));
 
 		if (foreignKey.OnDeleteAction == ConstraintAction.Cascade)
 		{
@@ -1197,7 +1204,8 @@ public class SqlWriter
 			}
 		}
 
-		return primaryColumns.ConvertAll(column => "\"" + column.Name + "\"");
+		return primaryColumns.ConvertAll(
+			column => QuoteSchemaIdentifier(column.Name));
 	}
 
 	private string GetTablePrimaryKeysSql(
