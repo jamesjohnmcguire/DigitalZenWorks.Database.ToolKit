@@ -550,64 +550,18 @@ public class SqlWriter
 		sql += DefaultLineEnding + "(" + DefaultLineEnding;
 
 		SortedList<int, Column> columns = GetOrdinalSortedColumns(table);
-		List<string> primaryKeyColumns = [];
-
-		foreach (Column column in columns.Values)
-		{
-			if (column.Primary == true)
-			{
-				primaryKeyColumns.Add("\"" + column.Name + "\"");
-			}
-		}
+		List<string> primaryKeyColumns = GetPrimaryKeyColumns(columns);
 
 		bool hasCompositePrimaryKey = primaryKeyColumns.Count > 1;
 
-		for (int index = 0; index < columns.Count; index++)
-		{
-			Column column = columns.Values[index];
-
-			bool isLastColumn =
-				index == columns.Count - 1 &&
-				hasCompositePrimaryKey == false &&
-				foreignKeys.Count == 0;
-
-			if (hasCompositePrimaryKey == true && column.Primary == true)
-			{
-				sql += GetColumnSql(column, isLastColumn, false);
-			}
-			else
-			{
-				sql += GetColumnSql(column, isLastColumn);
-			}
-		}
+		sql += GetColumnsSql(columns, foreignKeys, hasCompositePrimaryKey);
 
 		if (hasCompositePrimaryKey == true)
 		{
-			string keyColumns = string.Join(", ", primaryKeyColumns);
-			sql += "\tPRIMARY KEY (" + keyColumns + ")";
-
-			if (foreignKeys.Count > 0)
-			{
-				sql += ",";
-			}
-
-			sql += DefaultLineEnding;
+			sql += GetTablePrimaryKeysSql(primaryKeyColumns, foreignKeys);
 		}
 
-		// These seem to be in reverse order.
-		for (int index = foreignKeys.Count - 1; index >= 0; index--)
-		{
-			ForeignKey foreignKey = foreignKeys[index];
-
-			bool isLastKey = false;
-
-			if (index == 0)
-			{
-				isLastKey = true;
-			}
-
-			sql += GetForeignKeySql(foreignKey, isLastKey);
-		}
+		sql += GetForiegnKeysSql(foreignKeys);
 
 		if (foreignKeys.Count > 0)
 		{
@@ -995,6 +949,22 @@ public class SqlWriter
 		return statement;
 	}
 
+	private static List<string> GetPrimaryKeyColumns(
+		SortedList<int, Column> columns)
+	{
+		List<string> primaryKeyColumns = [];
+
+		foreach (Column column in columns.Values)
+		{
+			if (column.Primary == true)
+			{
+				primaryKeyColumns.Add("\"" + column.Name + "\"");
+			}
+		}
+
+		return primaryKeyColumns;
+	}
+
 	private static string? LegacyEscapeString(string dataItem)
 	{
 		if (dataItem != null)
@@ -1157,5 +1127,74 @@ public class SqlWriter
 		sql += DefaultLineEnding;
 
 		return sql;
+	}
+
+	private string GetColumnsSql(
+		SortedList<int, Column> columns,
+		Collection<ForeignKey> foreignKeys,
+		bool hasCompositePrimaryKey)
+	{
+		string columnsSql = string.Empty;
+
+		for (int index = 0; index < columns.Count; index++)
+		{
+			Column column = columns.Values[index];
+
+			bool isLastColumn =
+				index == columns.Count - 1 &&
+				hasCompositePrimaryKey == false &&
+				foreignKeys.Count == 0;
+
+			if (hasCompositePrimaryKey == true && column.Primary == true)
+			{
+				columnsSql += GetColumnSql(column, isLastColumn, false);
+			}
+			else
+			{
+				columnsSql += GetColumnSql(column, isLastColumn);
+			}
+		}
+
+		return columnsSql;
+	}
+
+	private string GetForiegnKeysSql(Collection<ForeignKey> foreignKeys)
+	{
+		string foreignKeysSql = string.Empty;
+
+		// These seem to be in reverse order.
+		for (int index = foreignKeys.Count - 1; index >= 0; index--)
+		{
+			ForeignKey foreignKey = foreignKeys[index];
+
+			bool isLastKey = false;
+
+			if (index == 0)
+			{
+				isLastKey = true;
+			}
+
+			foreignKeysSql += GetForeignKeySql(foreignKey, isLastKey);
+		}
+
+		return foreignKeysSql;
+	}
+
+	private string GetTablePrimaryKeysSql(
+		List<string> primaryKeyColumns, Collection<ForeignKey> foreignKeys)
+	{
+		string primaryKeysSql = string.Empty;
+
+		string keyColumns = string.Join(", ", primaryKeyColumns);
+		primaryKeysSql += "\tPRIMARY KEY (" + keyColumns + ")";
+
+		if (foreignKeys.Count > 0)
+		{
+			primaryKeysSql += ",";
+		}
+
+		primaryKeysSql += DefaultLineEnding;
+
+		return primaryKeysSql;
 	}
 }
