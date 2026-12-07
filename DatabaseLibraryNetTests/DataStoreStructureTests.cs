@@ -10,6 +10,7 @@ using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.Data;
 using System.Data.SQLite;
+using System.Globalization;
 using System.IO;
 using System.Linq;
 using NUnit.Framework;
@@ -83,6 +84,41 @@ internal sealed class DataStoreStructureTests : BaseTestsSupport
 		using DataTable constraints = schema.GetConstraints(tableName);
 
 		Assert.That(constraints.Rows.Count, Is.EqualTo(3));
+	}
+
+	/// <summary>
+	/// Column metadata passes flags and length to GetColumnType in the
+	/// order its signature declares.
+	/// </summary>
+	[Test]
+	public void FormatColumnPassesFlagsAndLengthInOrder()
+	{
+		const int flags = 234;
+		const int length = 50;
+
+		using DataTable metadata = new();
+		metadata.Locale = CultureInfo.InvariantCulture;
+		metadata.Columns.Add("COLUMN_NAME");
+		metadata.Columns.Add("DATA_TYPE");
+		metadata.Columns.Add("COLUMN_FLAGS");
+		metadata.Columns.Add("CHARACTER_MAXIMUM_LENGTH");
+		metadata.Columns.Add("IS_NULLABLE");
+		metadata.Columns.Add("COLUMN_HASDEFAULT");
+		metadata.Columns.Add("COLUMN_DEFAULT");
+		metadata.Columns.Add("ORDINAL_POSITION");
+		DataRow row = metadata.Rows.Add(
+			"notes", "130", flags, length, "True", "False", null, 1);
+
+		using ColumnTypeArgumentRecorder schema =
+			new(DatabaseType.SQLite, DataSource);
+		Column column = schema.FormatColumnFromDataRow(row);
+
+		using (Assert.EnterMultipleScope())
+		{
+			Assert.That(column.Length, Is.EqualTo(length));
+			Assert.That(schema.ReceivedFlags, Is.EqualTo(flags));
+			Assert.That(schema.ReceivedLength, Is.EqualTo(length));
+		}
 	}
 
 	/// <summary>
@@ -375,5 +411,33 @@ internal sealed class DataStoreStructureTests : BaseTestsSupport
 		table = orderedList[6];
 		tableName = table.Name;
 		Assert.That(tableName, Is.EqualTo("Products"));
+	}
+
+	/// <summary>
+	/// Records the flags and length passed to GetColumnType.
+	/// </summary>
+	private sealed class ColumnTypeArgumentRecorder(
+		DatabaseType databaseType, string dataSource)
+		: DataStoreStructure(databaseType, dataSource)
+	{
+		/// <summary>
+		/// Gets the flags received by the last GetColumnType call.
+		/// </summary>
+		public int ReceivedFlags { get; private set; }
+
+		/// <summary>
+		/// Gets the length received by the last GetColumnType call.
+		/// </summary>
+		public int ReceivedLength { get; private set; }
+
+		/// <inheritdoc/>
+		protected override ColumnType GetColumnType(
+			string dataType, int flags, int length)
+		{
+			ReceivedFlags = flags;
+			ReceivedLength = length;
+
+			return base.GetColumnType(dataType, flags, length);
+		}
 	}
 }

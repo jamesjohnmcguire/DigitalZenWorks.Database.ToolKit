@@ -245,7 +245,7 @@ public class DataStoreStructure : IDisposable
 			int length = GetColumnLength(row);
 			column.Length = length;
 
-			column.ColumnType = GetColumnType(dataType, length, flags);
+			column.ColumnType = GetColumnType(dataType, flags, length);
 
 			column.Primary = IsPrimaryKey(row);
 
