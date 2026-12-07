@@ -2,11 +2,10 @@
 
 One focused commit per item, each with its regression test.
 
-1. OleDbSchema: detect Memo columns with the `DBCOLUMNFLAGS_ISLONG` (0x80) flag. Memo length is reported as 0, so Memo currently reads back as `String` and exports as `VARCHAR(0)`. Needs an ACE integration test.
-2. SqlWriterOleDb: emit one `CONSTRAINT PrimaryKey PRIMARY KEY ([a], [b])` for composite keys instead of one same-named constraint per column.
-3. SqlWriterOleDb: a table with no primary key and no foreign keys leaves a trailing comma before `);`.
-4. DatabaseUtilities: CSV export never closes the quote on the last field (header and rows) and does not double embedded quotes.
-5. Bump `Version` and `FileVersion` to 1.4.1.
+1. SqlWriterOleDb: emit one `CONSTRAINT PrimaryKey PRIMARY KEY ([a], [b])` for composite keys instead of one same-named constraint per column.
+2. SqlWriterOleDb: a table with no primary key and no foreign keys leaves a trailing comma before `);`.
+3. DatabaseUtilities: CSV export never closes the quote on the last field (header and rows) and does not double embedded quotes.
+4. Bump `Version` and `FileVersion` to 1.4.1.
 
 Done:
 
@@ -16,6 +15,7 @@ Done:
 - `CloseTransaction` disposes and clears the transaction, so begin/close/begin still works.
 - `GetConstraints` reads foreign keys through the shared schema helper, so they are not lost after an earlier schema read.
 - `FormatColumnFromDataRow` passes flags and length to `GetColumnType` in signature order.
+- `OleDbSchema` detects Memo columns by the `DBCOLUMNFLAGS_ISLONG` flag.
 
 ## Bug findings (December 2026 review)
 
