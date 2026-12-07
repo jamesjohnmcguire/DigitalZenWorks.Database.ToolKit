@@ -1156,7 +1156,7 @@ public class SqlWriter
 	{
 		string foreignKeysSql = string.Empty;
 
-		// These seem to be in reverse order.
+		// Preserve the historical export order: last foreign key first.
 		for (int index = foreignKeys.Count - 1; index >= 0; index--)
 		{
 			ForeignKey foreignKey = foreignKeys[index];
