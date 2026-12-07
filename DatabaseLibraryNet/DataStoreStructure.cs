@@ -1201,7 +1201,7 @@ public class DataStoreStructure : IDisposable
 		{
 			string[] tableInformation = [null, null, tableName, null];
 
-			DataTable foreignKeys = connection.GetSchema(
+			DataTable foreignKeys = GetSchema(
 				"ForeignKeys", tableInformation);
 
 			foreach (DataRow row in foreignKeys.Rows)

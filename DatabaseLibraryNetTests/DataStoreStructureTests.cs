@@ -56,6 +56,36 @@ internal sealed class DataStoreStructureTests : BaseTestsSupport
 	}
 
 	/// <summary>
+	/// Foreign keys are still returned after an earlier schema read has
+	/// closed the connection.
+	/// </summary>
+	/// <param name="readTableNamesFirst">
+	/// Whether the earlier read is TableNames rather than GetConstraints.
+	/// </param>
+	[TestCase(true, TestName = "GetConstraintsAfterTableNamesKeepsForeignKeys")]
+	[TestCase(false, TestName = "RepeatedGetConstraintsKeepsForeignKeys")]
+	public void GetConstraintsAfterSchemaRead(bool readTableNamesFirst)
+	{
+		string tableName = "Sections";
+
+		using DataStoreStructure schema =
+			new(DatabaseType.SQLite, DataSource);
+
+		if (readTableNamesFirst)
+		{
+			using DataTable tableNames = schema.TableNames;
+		}
+		else
+		{
+			using DataTable firstRead = schema.GetConstraints(tableName);
+		}
+
+		using DataTable constraints = schema.GetConstraints(tableName);
+
+		Assert.That(constraints.Rows.Count, Is.EqualTo(3));
+	}
+
+	/// <summary>
 	/// Get constaints test.
 	/// </summary>
 	[Test]

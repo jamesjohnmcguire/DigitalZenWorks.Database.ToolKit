@@ -2,19 +2,20 @@
 
 One focused commit per item, each with its regression test.
 
-1. DataStorage: reject a nested `BeginTransaction` with `InvalidOperationException`. It currently overwrites the outer transaction; on SQLite, begin/insert/begin/insert/commit/commit reports success and leaves 0 rows. SQL Server and MySQL already throw.
-2. DataStoreStructure: `GetConstraints` drops foreign keys after any earlier schema call, including a second `GetConstraints`. `AddForeignKeyConstraints` calls `connection.GetSchema` on the connection the `GetSchema` helper closed, and the catch only logs the error.
-3. DataStoreStructure: `GetColumnType(dataType, length, flags)` at line 248 passes its arguments in the wrong order for the `(dataType, flags, length)` signature.
-4. OleDbSchema: detect Memo columns with the `DBCOLUMNFLAGS_ISLONG` (0x80) flag. Memo length is reported as 0, so Memo currently reads back as `String` and exports as `VARCHAR(0)`. Needs an ACE integration test.
-5. SqlWriterOleDb: emit one `CONSTRAINT PrimaryKey PRIMARY KEY ([a], [b])` for composite keys instead of one same-named constraint per column.
-6. SqlWriterOleDb: a table with no primary key and no foreign keys leaves a trailing comma before `);`.
-7. DatabaseUtilities: CSV export never closes the quote on the last field (header and rows) and does not double embedded quotes.
-8. Bump `Version` and `FileVersion` to 1.4.1.
+1. DataStoreStructure: `GetConstraints` drops foreign keys after any earlier schema call, including a second `GetConstraints`. `AddForeignKeyConstraints` calls `connection.GetSchema` on the connection the `GetSchema` helper closed, and the catch only logs the error.
+2. DataStoreStructure: `GetColumnType(dataType, length, flags)` at line 248 passes its arguments in the wrong order for the `(dataType, flags, length)` signature.
+3. OleDbSchema: detect Memo columns with the `DBCOLUMNFLAGS_ISLONG` (0x80) flag. Memo length is reported as 0, so Memo currently reads back as `String` and exports as `VARCHAR(0)`. Needs an ACE integration test.
+4. SqlWriterOleDb: emit one `CONSTRAINT PrimaryKey PRIMARY KEY ([a], [b])` for composite keys instead of one same-named constraint per column.
+5. SqlWriterOleDb: a table with no primary key and no foreign keys leaves a trailing comma before `);`.
+6. DatabaseUtilities: CSV export never closes the quote on the last field (header and rows) and does not double embedded quotes.
+7. Bump `Version` and `FileVersion` to 1.4.1.
 
 Done:
 
 - Abort the transaction when `ExecuteNonQuery`, `ExecuteReader` or `ExecuteScalar` fails, so earlier writes cannot be committed.
 - Clear the transaction when `Rollback()` throws, so a new transaction can begin.
+- Reject a nested `BeginTransaction` with `InvalidOperationException` instead of overwriting the outer transaction (SQLite silently lost all rows).
+- `CloseTransaction` disposes and clears the transaction, so begin/close/begin still works.
 
 ## Bug findings (December 2026 review)
 
@@ -31,7 +32,6 @@ Done:
 - OleDbHelper: `ExportToCsv` always fails, because `DataStorage.GetConnectionString` has no OleDb case and returns null.
 - DataStorage: MySQL `Insert` / `GetLastInsertId` always returns -1 (no `LAST_INSERT_ID()` case).
 - DataStorage: SQL Server `SELECT @@IDENTITY` returns DBNull for tables without an identity column; the conversion throws and `Insert` rolls back a successful write. A SQLite rowid above `int.MaxValue` overflows.
-- DataStorage: `CloseTransaction` closes the connection but leaves the stale transaction set.
 - DataStorage: with an Unknown database type, `GetDataSet` swallows a `NullReferenceException` and returns an empty DataSet that looks like no rows.
 
 ### Low
@@ -62,6 +62,7 @@ Done:
 - Bind the name parameter in `GetByName`. Cover an apostrophe and preserve virtual dispatch from `GetIdByName`.
 - Add missing parameterized reader, scalar, and query overloads on concrete classes, one operation at a time. Check existing call resolution and result behavior.
 - Run portable tests independently of Windows/ACE integration tests. Verify the portable suite on Linux and the Access suite on Windows before the 2.0 package split.
+- For 1.5, add a read-only `IsTransactionActive` property to `DataStorage`, so callers can join an active transaction the way `Insert` does instead of starting a nested one, which now throws.
 
 ## Review findings
 
@@ -83,6 +84,7 @@ Done:
 - ForiegnKey	Order Properties
 - Revisit PackageClients submodule and consumer integration separately; inclusion is deferred.
 - Add a Bash build script.
+- For 2.0, consider savepoint methods (`Save` / `RollbackTo`) for partial rollback inside a transaction. `DbTransaction.Save` exists only on .NET 5 and later, so netstandard2.0 and net472 would need provider-specific SQL. Define the behavior on providers without savepoints, such as Access.
 - For 2.0, use the 1.x lifetime tests to decide connection and transaction ownership, including disposal of caller-supplied storage. Assess changes to `IDataStorage` against existing implementers. Review remaining schema responsibilities in `DataDefinition` and `DataStoreStructure` separately.
 - Follow the [Version 2 Migration Plan](../Documentation/Version2MigrationPlan.md) for release scope, acceptance criteria, migration sequencing, and 1.x maintenance branches. Keep historical role mappings and detailed composite-key notes in [RelationshipTerminology.md](../Documentation/RelationshipTerminology.md).
 - Define ForeignKey mutation and validation policy, including unnamed constraints and null collection entries. Add tests for invalid identifiers, mutation, constructor migration, and errors before SQL generation.
