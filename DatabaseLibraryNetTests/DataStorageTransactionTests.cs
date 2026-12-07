@@ -87,6 +87,70 @@ internal sealed class DataStorageTransactionTests
 	}
 
 	/// <summary>
+	/// A failed write or reader invalidates the transaction, so earlier
+	/// writes cannot be committed.
+	/// </summary>
+	/// <param name="operation">
+	/// The operation that fails inside the transaction.
+	/// </param>
+	[TestCase("ExecuteNonQuery", TestName = "FailedNonQueryPreventsCommit")]
+	[TestCase("Update", TestName = "FailedUpdatePreventsCommit")]
+	[TestCase("Insert", TestName = "FailedInsertPreventsCommit")]
+	[TestCase("ExecuteReader", TestName = "FailedReaderPreventsCommit")]
+	public void FailedOperationPreventsPartialCommit(string operation)
+	{
+		string databasePath = Path.GetTempFileName();
+		try
+		{
+			string connectionString =
+				"Data Source=" + databasePath + ";Pooling=False";
+			using DataStorage database = new(
+				DatabaseType.SQLite, connectionString);
+			database.ExecuteNonQuery(
+				"CREATE TABLE Entries (id INTEGER NOT NULL)");
+
+			database.BeginTransaction();
+			bool firstWrite = database.ExecuteNonQuery(
+				"INSERT INTO Entries VALUES (1)");
+
+			Assert.That(firstWrite, Is.True);
+
+			const string failingWrite = "INSERT INTO Entries VALUES (NULL)";
+			Action failing = operation switch
+			{
+				"ExecuteNonQuery" => () =>
+					database.ExecuteNonQuery(failingWrite),
+				"Update" => () =>
+					database.Update("UPDATE Entries SET id = NULL"),
+				"Insert" => () => database.Insert(failingWrite),
+				_ => () => database.ExecuteReader(
+					"SELECT * FROM MissingTable"),
+			};
+
+			Exception operationError = CaptureTransactionError(failing);
+			Exception commitError = CaptureTransactionError(
+				database.CommitTransaction);
+
+			long committedRows = CountCommittedRows(connectionString);
+
+			using (Assert.EnterMultipleScope())
+			{
+				Assert.That(operationError, Is.TypeOf<SQLiteException>());
+				Assert.That(
+					commitError, Is.InstanceOf<InvalidOperationException>());
+				Assert.That(
+					committedRows,
+					Is.Zero,
+					"The write before the failure must not be committed.");
+			}
+		}
+		finally
+		{
+			File.Delete(databasePath);
+		}
+	}
+
+	/// <summary>
 	/// Explicitly resetting a failed transaction allows a new commit.
 	/// </summary>
 	/// <param name="resetWithRollback">

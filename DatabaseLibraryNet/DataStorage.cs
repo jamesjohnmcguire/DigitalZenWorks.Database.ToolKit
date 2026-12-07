@@ -435,6 +435,8 @@ public class DataStorage : IDataStorage
 				}
 				catch (Exception exception)
 				{
+					AbortTransaction();
+
 					Log.Error(exception.ToString());
 
 					throw;
@@ -466,7 +468,18 @@ public class DataStorage : IDataStorage
 		{
 			if (command != null)
 			{
-				dbDataReader = command.ExecuteReader();
+				try
+				{
+					dbDataReader = command.ExecuteReader();
+				}
+				catch (Exception exception)
+				{
+					AbortTransaction();
+
+					Log.Error(exception.ToString());
+
+					throw;
+				}
 			}
 		}
 
@@ -1060,7 +1073,20 @@ public class DataStorage : IDataStorage
 		{
 			if (command != null)
 			{
-				object field = command.ExecuteScalar();
+				object field;
+
+				try
+				{
+					field = command.ExecuteScalar();
+				}
+				catch (Exception exception)
+				{
+					AbortTransaction();
+
+					Log.Error(exception.ToString());
+
+					throw;
+				}
 
 				if (field != null)
 				{
