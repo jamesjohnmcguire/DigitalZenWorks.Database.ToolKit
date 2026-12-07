@@ -24,6 +24,7 @@ FOR /F "delims=" %%V IN (
     'dotnet msbuild -nologo -getProperty:Version'
 ) DO SET "projectVersion=%%V"
 
+IF NOT DEFINED projectVersion SET "buildExitCode=1"
 IF NOT DEFINED projectVersion SET "message=Unable to read the project version."
 IF NOT DEFINED projectVersion GOTO error
 
@@ -40,3 +41,4 @@ GOTO :EOF
 
 :error
 ECHO %message%
+EXIT /B %buildExitCode%
