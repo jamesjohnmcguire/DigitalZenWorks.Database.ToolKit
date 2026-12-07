@@ -8,6 +8,13 @@
 
 A .NET library with a set of database utility classes.
 
+## Generated SQL
+
+The SQL writers prefer ANSI SQL and table-level keys and constraints, and use
+engine-specific forms only where an engine requires them. See
+[SQL generation conventions](https://github.com/jamesjohnmcguire/DigitalZenWorks.Database.ToolKit/blob/main/Documentation/SqlGenerationConventions.md)
+for the rules, required exceptions, and known deviations.
+
 ## SQL text literals
 
 Use `GetTextLiteral` for raw text when generating SQL scripts:
