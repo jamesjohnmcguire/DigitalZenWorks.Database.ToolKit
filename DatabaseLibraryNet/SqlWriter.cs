@@ -550,13 +550,13 @@ public class SqlWriter
 		sql += DefaultLineEnding + "(" + DefaultLineEnding;
 
 		SortedList<int, Column> columns = GetOrdinalSortedColumns(table);
-		List<string> primaryKeyColumns = GetPrimaryKeyColumns(columns);
+		List<string> primaryKeyColumns = GetTablePrimaryKeyColumns(columns);
 
-		bool hasCompositePrimaryKey = primaryKeyColumns.Count > 1;
+		bool hasTablePrimaryKey = primaryKeyColumns.Count > 0;
 
-		sql += GetColumnsSql(columns, foreignKeys, hasCompositePrimaryKey);
+		sql += GetColumnsSql(columns, foreignKeys, hasTablePrimaryKey);
 
-		if (hasCompositePrimaryKey == true)
+		if (hasTablePrimaryKey == true)
 		{
 			sql += GetTablePrimaryKeysSql(primaryKeyColumns, foreignKeys);
 		}
@@ -690,6 +690,69 @@ public class SqlWriter
 		ArgumentGuard.ThrowIfNull(column, nameof(column));
 
 		string sql = GetColumnSql(column, isLast, true);
+
+		return sql;
+	}
+
+	/// <summary>
+	/// Formats a column with the primary key placement chosen for its table.
+	/// </summary>
+	/// <param name="column">The column to format.</param>
+	/// <param name="isLast">Whether this is the final table definition.</param>
+	/// <param name="useInlinePrimaryKey">Whether a primary key clause may
+	/// be included in the column definition.</param>
+	/// <returns>The formatted column definition.</returns>
+	protected virtual string GetColumnSql(
+		Column column, bool isLast, bool useInlinePrimaryKey)
+	{
+		ArgumentGuard.ThrowIfNull(column, nameof(column));
+
+		string sql = "\t\"" + column.Name + "\"";
+
+		string columnType = GetColumnTypeText(column);
+		sql += columnType;
+
+		if (column.Unique)
+		{
+			sql += " UNIQUE";
+		}
+
+		if (column.ColumnType == ColumnType.AutoNumber)
+		{
+			sql += GetIdentityKeywordText(column);
+		}
+
+		bool autoIncrement =
+			useInlinePrimaryKey == true &&
+			column.Primary == true &&
+			columnType.Equals(IntegerColumnType, StringComparison.Ordinal);
+
+		if (column.Nullable == false && autoIncrement == false)
+		{
+			sql += " NOT NULL";
+		}
+
+		if (useInlinePrimaryKey == true && column.Primary == true)
+		{
+			sql += " PRIMARY KEY";
+
+			if (autoIncrement == true)
+			{
+				sql += " AUTOINCREMENT";
+			}
+		}
+
+		if (!string.IsNullOrWhiteSpace(column.DefaultValue))
+		{
+			sql += " DEFAULT " + column.DefaultValue;
+		}
+
+		if (isLast == false)
+		{
+			sql += ",";
+		}
+
+		sql += DefaultLineEnding;
 
 		return sql;
 	}
@@ -949,22 +1012,6 @@ public class SqlWriter
 		return statement;
 	}
 
-	private static List<string> GetPrimaryKeyColumns(
-		SortedList<int, Column> columns)
-	{
-		List<string> primaryKeyColumns = [];
-
-		foreach (Column column in columns.Values)
-		{
-			if (column.Primary == true)
-			{
-				primaryKeyColumns.Add("\"" + column.Name + "\"");
-			}
-		}
-
-		return primaryKeyColumns;
-	}
-
 	private static string? LegacyEscapeString(string dataItem)
 	{
 		if (dataItem != null)
@@ -1076,63 +1123,10 @@ public class SqlWriter
 		return dataItem;
 	}
 
-	private string GetColumnSql(
-		Column column, bool isLast, bool useInlinePrimaryKey)
-	{
-		string sql = "\t\"" + column.Name + "\"";
-
-		string columnType = GetColumnTypeText(column);
-		sql += columnType;
-
-		if (column.Unique)
-		{
-			sql += " UNIQUE";
-		}
-
-		if (column.ColumnType == ColumnType.AutoNumber)
-		{
-			sql += GetIdentityKeywordText(column);
-		}
-
-		bool autoIncrement =
-			useInlinePrimaryKey == true &&
-			column.Primary == true &&
-			columnType.Equals(IntegerColumnType, StringComparison.Ordinal);
-
-		if (column.Nullable == false && autoIncrement == false)
-		{
-			sql += " NOT NULL";
-		}
-
-		if (useInlinePrimaryKey == true && column.Primary == true)
-		{
-			sql += " PRIMARY KEY";
-
-			if (autoIncrement == true)
-			{
-				sql += " AUTOINCREMENT";
-			}
-		}
-
-		if (!string.IsNullOrWhiteSpace(column.DefaultValue))
-		{
-			sql += " DEFAULT " + column.DefaultValue;
-		}
-
-		if (isLast == false)
-		{
-			sql += ",";
-		}
-
-		sql += DefaultLineEnding;
-
-		return sql;
-	}
-
 	private string GetColumnsSql(
 		SortedList<int, Column> columns,
 		Collection<ForeignKey> foreignKeys,
-		bool hasCompositePrimaryKey)
+		bool hasTablePrimaryKey)
 	{
 		string columnsSql = string.Empty;
 
@@ -1142,10 +1136,10 @@ public class SqlWriter
 
 			bool isLastColumn =
 				index == columns.Count - 1 &&
-				hasCompositePrimaryKey == false &&
+				hasTablePrimaryKey == false &&
 				foreignKeys.Count == 0;
 
-			if (hasCompositePrimaryKey == true && column.Primary == true)
+			if (hasTablePrimaryKey == true && column.Primary == true)
 			{
 				columnsSql += GetColumnSql(column, isLastColumn, false);
 			}
@@ -1178,6 +1172,32 @@ public class SqlWriter
 		}
 
 		return foreignKeysSql;
+	}
+
+	private List<string> GetTablePrimaryKeyColumns(
+		SortedList<int, Column> columns)
+	{
+		List<Column> primaryColumns = [];
+
+		foreach (Column column in columns.Values)
+		{
+			if (column.Primary == true)
+			{
+				primaryColumns.Add(column);
+			}
+		}
+
+		// A single INTEGER key uses the inline AUTOINCREMENT declaration.
+		if (primaryColumns.Count == 1)
+		{
+			string columnType = GetColumnTypeText(primaryColumns[0]);
+			if (columnType.Equals(IntegerColumnType, StringComparison.Ordinal))
+			{
+				return [];
+			}
+		}
+
+		return primaryColumns.ConvertAll(column => "\"" + column.Name + "\"");
 	}
 
 	private string GetTablePrimaryKeysSql(

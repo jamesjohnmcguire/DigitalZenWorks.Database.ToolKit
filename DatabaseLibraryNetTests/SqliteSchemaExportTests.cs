@@ -22,16 +22,20 @@ internal sealed class SqliteSchemaExportTests
 	/// </summary>
 	/// <param name="columns">The source schema definitions.</param>
 	/// <param name="keyColumns">The expected primary key columns.</param>
+	/// <param name="constraint">The expected table constraint.</param>
 	[TestCase(
 		"code VARCHAR(20) NOT NULL PRIMARY KEY",
 		"code",
+		"PRIMARY KEY (\"code\")",
 		TestName = "ExportPreservesTextPrimaryKey")]
 	[TestCase(
 		"tenant INTEGER NOT NULL, code TEXT NOT NULL, " +
 		"PRIMARY KEY (tenant, code)",
 		"tenant,code",
+		"PRIMARY KEY (\"tenant\", \"code\")",
 		TestName = "ExportPreservesCompositePrimaryKey")]
-	public void ExportPreservesPrimaryKey(string columns, string keyColumns)
+	public void ExportPreservesPrimaryKey(
+		string columns, string keyColumns, string constraint)
 	{
 		string databaseFile = Path.GetTempFileName();
 		string schemaFile = databaseFile + ".sql";
@@ -66,6 +70,7 @@ internal sealed class SqliteSchemaExportTests
 			string actual = string.Join(",", actualColumns);
 
 			Assert.That(actual, Is.EqualTo(keyColumns));
+			Assert.That(sql, Does.Contain(constraint));
 		}
 		finally
 		{
