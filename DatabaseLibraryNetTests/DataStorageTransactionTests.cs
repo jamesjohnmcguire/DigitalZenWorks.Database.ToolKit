@@ -197,6 +197,65 @@ internal sealed class DataStorageTransactionTests
 		}
 	}
 
+	/// <summary>
+	/// A rollback that throws still clears the transaction, so the instance
+	/// can start and commit a new one.
+	/// </summary>
+	/// <param name="failDuringOperation">
+	/// Whether the rollback fails while aborting a failed operation, rather
+	/// than during an explicit RollbackTransaction call.
+	/// </param>
+	[TestCase(true, TestName = "FailedAbortRollbackAllowsNewTransaction")]
+	[TestCase(false, TestName = "FailedExplicitRollbackAllowsNewTransaction")]
+	public void FailedRollbackAllowsNewTransaction(bool failDuringOperation)
+	{
+		string databasePath = Path.GetTempFileName();
+		try
+		{
+			string connectionString =
+				"Data Source=" + databasePath + ";Pooling=False";
+			using DataStorage database = new(
+				DatabaseType.SQLite, connectionString);
+			database.ExecuteNonQuery(
+				"CREATE TABLE Entries (id INTEGER NOT NULL)");
+
+			database.BeginTransaction();
+			database.ExecuteNonQuery("INSERT INTO Entries VALUES (1)");
+
+			// Losing the connection invalidates the transaction, so its
+			// Rollback throws.
+			database.Connection.Close();
+
+			if (failDuringOperation)
+			{
+				Assert.That(
+					() => database.GetDataSet("SELECT * FROM MissingTable"),
+					Throws.TypeOf<SQLiteException>());
+
+				database.RollbackTransaction();
+			}
+			else
+			{
+				Assert.That(
+					database.RollbackTransaction, Throws.Exception);
+			}
+
+			database.BeginTransaction();
+			database.ExecuteNonQuery("INSERT INTO Entries VALUES (2)");
+			database.CommitTransaction();
+
+			database.Insert("INSERT INTO Entries VALUES (3)");
+
+			long committedRows = CountCommittedRows(connectionString);
+
+			Assert.That(committedRows, Is.EqualTo(2));
+		}
+		finally
+		{
+			File.Delete(databasePath);
+		}
+	}
+
 	private static Exception CaptureTransactionError(Action operation)
 	{
 		Exception error = null;

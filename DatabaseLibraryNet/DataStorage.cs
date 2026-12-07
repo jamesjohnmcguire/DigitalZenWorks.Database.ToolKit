@@ -1161,9 +1161,17 @@ public class DataStorage : IDataStorage
 	{
 		if (databaseTransaction != null)
 		{
-			databaseTransaction.Rollback();
-			databaseTransaction.Dispose();
-			databaseTransaction = null;
+			try
+			{
+				databaseTransaction.Rollback();
+			}
+			finally
+			{
+				// A transaction whose rollback fails cannot be reused, so
+				// always release it to allow a new transaction to begin.
+				databaseTransaction.Dispose();
+				databaseTransaction = null;
+			}
 		}
 	}
 
