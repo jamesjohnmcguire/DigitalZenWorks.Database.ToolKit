@@ -52,6 +52,11 @@ public class SqlWriter
 	public virtual string DefaultLineEnding => "\n";
 
 	/// <summary>
+	/// Gets a value indicating whether to format a sole INTEGER key inline.
+	/// </summary>
+	internal virtual bool UseInlineIntegerPrimaryKey => true;
+
+	/// <summary>
 	/// Create Insert Statement.
 	/// </summary>
 	/// <param name="tableName">The table name.</param>
@@ -549,13 +554,29 @@ public class SqlWriter
 		SortedList<int, Column> columns = GetOrdinalSortedColumns(table);
 		List<string> primaryKeyColumns = GetTablePrimaryKeyColumns(columns);
 
+		string indexSql = GetTableIndexSql(columns);
 		bool hasTablePrimaryKey = primaryKeyColumns.Count > 0;
+		bool hasIndex = indexSql.Length > 0;
+		bool hasFollowingDefinitions = hasIndex || foreignKeys.Count > 0;
 
-		sql += GetColumnsSql(columns, foreignKeys, hasTablePrimaryKey);
+		sql += GetColumnsSql(
+			columns, hasTablePrimaryKey, hasFollowingDefinitions);
 
 		if (hasTablePrimaryKey == true)
 		{
-			sql += GetTablePrimaryKeysSql(primaryKeyColumns, foreignKeys);
+			sql += GetTablePrimaryKeysSql(
+				primaryKeyColumns, hasFollowingDefinitions);
+		}
+
+		if (hasIndex == true)
+		{
+			sql += indexSql;
+			if (foreignKeys.Count > 0)
+			{
+				sql += ",";
+			}
+
+			sql += DefaultLineEnding;
 		}
 
 		sql += GetForiegnKeysSql(foreignKeys);
@@ -615,6 +636,17 @@ public class SqlWriter
 		}
 
 		return sqlStatements;
+	}
+
+	/// <summary>
+	/// Gets a dialect-specific index definition for the table, if needed.
+	/// </summary>
+	/// <param name="columns">The columns in table order.</param>
+	/// <returns>An index definition without a trailing comma or newline,
+	/// or an empty string when no index is needed.</returns>
+	internal virtual string GetTableIndexSql(SortedList<int, Column> columns)
+	{
+		return string.Empty;
 	}
 
 	/// <summary>
@@ -1132,8 +1164,8 @@ public class SqlWriter
 
 	private string GetColumnsSql(
 		SortedList<int, Column> columns,
-		Collection<ForeignKey> foreignKeys,
-		bool hasTablePrimaryKey)
+		bool hasTablePrimaryKey,
+		bool hasFollowingDefinitions)
 	{
 		string columnsSql = string.Empty;
 
@@ -1144,7 +1176,7 @@ public class SqlWriter
 			bool isLastColumn =
 				index == columns.Count - 1 &&
 				hasTablePrimaryKey == false &&
-				foreignKeys.Count == 0;
+				hasFollowingDefinitions == false;
 
 			if (hasTablePrimaryKey == true && column.Primary == true)
 			{
@@ -1195,7 +1227,7 @@ public class SqlWriter
 		}
 
 		// A single INTEGER key uses the inline AUTOINCREMENT declaration.
-		if (primaryColumns.Count == 1)
+		if (UseInlineIntegerPrimaryKey == true && primaryColumns.Count == 1)
 		{
 			string columnType = GetColumnTypeText(primaryColumns[0]);
 			if (columnType.Equals(IntegerColumnType, StringComparison.Ordinal))
@@ -1209,14 +1241,14 @@ public class SqlWriter
 	}
 
 	private string GetTablePrimaryKeysSql(
-		List<string> primaryKeyColumns, Collection<ForeignKey> foreignKeys)
+		List<string> primaryKeyColumns, bool hasFollowingDefinitions)
 	{
 		string primaryKeysSql = string.Empty;
 
 		string keyColumns = string.Join(", ", primaryKeyColumns);
 		primaryKeysSql += "\tPRIMARY KEY (" + keyColumns + ")";
 
-		if (foreignKeys.Count > 0)
+		if (hasFollowingDefinitions == true)
 		{
 			primaryKeysSql += ",";
 		}
