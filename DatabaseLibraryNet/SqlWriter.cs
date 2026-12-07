@@ -22,6 +22,7 @@ using System.Text.RegularExpressions;
 public class SqlWriter
 {
 	private const string DateFormat = "yyyy-MM-dd";
+	private const string IntegerColumnType = " INTEGER";
 
 	private readonly string[] rowColumnValues;
 
@@ -761,7 +762,7 @@ public class SqlWriter
 		{
 			ColumnType.AutoNumber or ColumnType.Identity or
 				ColumnType.Number or ColumnType.Int or
-				ColumnType.Integer or ColumnType.Long => " INTEGER",
+				ColumnType.Integer or ColumnType.Long => IntegerColumnType,
 			ColumnType.BigInt => " BIGINT",
 			ColumnType.SmallInt => " SMALLINT",
 			ColumnType.Byte or ColumnType.TinyInt => " SMALLINT",
@@ -1126,7 +1127,7 @@ public class SqlWriter
 		bool autoIncrement =
 			useInlinePrimaryKey == true &&
 			column.Primary == true &&
-			columnType.Equals(" INTEGER", StringComparison.Ordinal);
+			columnType.Equals(IntegerColumnType, StringComparison.Ordinal);
 
 		if (column.Nullable == false && autoIncrement == false)
 		{
