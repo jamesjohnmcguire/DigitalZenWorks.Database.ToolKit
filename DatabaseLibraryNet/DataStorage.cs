@@ -306,8 +306,19 @@ public class DataStorage : IDataStorage
 	/// <summary>
 	/// This opens a connection and begins the transaction.
 	/// </summary>
+	/// <exception cref="InvalidOperationException">
+	/// A transaction is already active. Commit, roll back, or close it
+	/// first; nested transactions are not supported.
+	/// </exception>
 	public void BeginTransaction()
 	{
+		if (databaseTransaction != null)
+		{
+			throw new InvalidOperationException(
+				"A transaction is already active. Commit, roll back, or " +
+				"close it before beginning another.");
+		}
+
 		try
 		{
 			bool returnCode = Initialize();
@@ -333,11 +344,21 @@ public class DataStorage : IDataStorage
 	}
 
 	/// <summary>
-	/// This closes the transaction.
+	/// This closes the transaction and its connection. Uncommitted work is
+	/// rolled back.
 	/// </summary>
 	public void CloseTransaction()
 	{
-		databaseTransaction?.Connection.Close();
+		if (databaseTransaction != null)
+		{
+			DbConnection transactionConnection =
+				databaseTransaction.Connection;
+
+			databaseTransaction.Dispose();
+			databaseTransaction = null;
+
+			transactionConnection?.Close();
+		}
 	}
 
 	/// <summary>

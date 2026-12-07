@@ -256,6 +256,78 @@ internal sealed class DataStorageTransactionTests
 		}
 	}
 
+	/// <summary>
+	/// Beginning a transaction while one is active throws and leaves the
+	/// active transaction intact.
+	/// </summary>
+	[Test]
+	public void NestedBeginTransactionThrows()
+	{
+		string databasePath = Path.GetTempFileName();
+		try
+		{
+			string connectionString =
+				"Data Source=" + databasePath + ";Pooling=False";
+			using DataStorage database = new(
+				DatabaseType.SQLite, connectionString);
+			database.ExecuteNonQuery(
+				"CREATE TABLE Entries (id INTEGER NOT NULL)");
+
+			database.BeginTransaction();
+			database.ExecuteNonQuery("INSERT INTO Entries VALUES (1)");
+
+			Assert.That(
+				database.BeginTransaction,
+				Throws.InstanceOf<InvalidOperationException>());
+
+			database.ExecuteNonQuery("INSERT INTO Entries VALUES (2)");
+			database.CommitTransaction();
+
+			long committedRows = CountCommittedRows(connectionString);
+
+			Assert.That(committedRows, Is.EqualTo(2));
+		}
+		finally
+		{
+			File.Delete(databasePath);
+		}
+	}
+
+	/// <summary>
+	/// CloseTransaction discards uncommitted work and allows a new
+	/// transaction to begin.
+	/// </summary>
+	[Test]
+	public void CloseTransactionAllowsNewTransaction()
+	{
+		string databasePath = Path.GetTempFileName();
+		try
+		{
+			string connectionString =
+				"Data Source=" + databasePath + ";Pooling=False";
+			using DataStorage database = new(
+				DatabaseType.SQLite, connectionString);
+			database.ExecuteNonQuery(
+				"CREATE TABLE Entries (id INTEGER NOT NULL)");
+
+			database.BeginTransaction();
+			database.ExecuteNonQuery("INSERT INTO Entries VALUES (1)");
+			database.CloseTransaction();
+
+			database.BeginTransaction();
+			database.ExecuteNonQuery("INSERT INTO Entries VALUES (2)");
+			database.CommitTransaction();
+
+			long committedRows = CountCommittedRows(connectionString);
+
+			Assert.That(committedRows, Is.EqualTo(1));
+		}
+		finally
+		{
+			File.Delete(databasePath);
+		}
+	}
+
 	private static Exception CaptureTransactionError(Action operation)
 	{
 		Exception error = null;

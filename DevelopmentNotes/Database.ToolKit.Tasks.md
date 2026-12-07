@@ -2,17 +2,19 @@
 
 One focused commit per item, each with its regression test.
 
-1. DataStorage: clear transaction state when `Rollback()` throws. `RollbackActiveTransaction` leaves the dead transaction set, so every later `BeginTransaction`, `RollbackTransaction` and `Insert` throws until `Dispose`. The failed-commit path in `Insert` has the same leak.
-2. DataStorage: reject a nested `BeginTransaction` with `InvalidOperationException`. It currently overwrites the outer transaction; on SQLite, begin/insert/begin/insert/commit/commit reports success and leaves 0 rows. SQL Server and MySQL already throw.
-3. DataStoreStructure: `GetConstraints` drops foreign keys after any earlier schema call, including a second `GetConstraints`. `AddForeignKeyConstraints` calls `connection.GetSchema` on the connection the `GetSchema` helper closed, and the catch only logs the error.
-4. DataStoreStructure: `GetColumnType(dataType, length, flags)` at line 248 passes its arguments in the wrong order for the `(dataType, flags, length)` signature.
-5. OleDbSchema: detect Memo columns with the `DBCOLUMNFLAGS_ISLONG` (0x80) flag. Memo length is reported as 0, so Memo currently reads back as `String` and exports as `VARCHAR(0)`. Needs an ACE integration test.
-6. SqlWriterOleDb: emit one `CONSTRAINT PrimaryKey PRIMARY KEY ([a], [b])` for composite keys instead of one same-named constraint per column.
-7. SqlWriterOleDb: a table with no primary key and no foreign keys leaves a trailing comma before `);`.
-8. DatabaseUtilities: CSV export never closes the quote on the last field (header and rows) and does not double embedded quotes.
-9. Bump `Version` and `FileVersion` to 1.4.1.
+1. DataStorage: reject a nested `BeginTransaction` with `InvalidOperationException`. It currently overwrites the outer transaction; on SQLite, begin/insert/begin/insert/commit/commit reports success and leaves 0 rows. SQL Server and MySQL already throw.
+2. DataStoreStructure: `GetConstraints` drops foreign keys after any earlier schema call, including a second `GetConstraints`. `AddForeignKeyConstraints` calls `connection.GetSchema` on the connection the `GetSchema` helper closed, and the catch only logs the error.
+3. DataStoreStructure: `GetColumnType(dataType, length, flags)` at line 248 passes its arguments in the wrong order for the `(dataType, flags, length)` signature.
+4. OleDbSchema: detect Memo columns with the `DBCOLUMNFLAGS_ISLONG` (0x80) flag. Memo length is reported as 0, so Memo currently reads back as `String` and exports as `VARCHAR(0)`. Needs an ACE integration test.
+5. SqlWriterOleDb: emit one `CONSTRAINT PrimaryKey PRIMARY KEY ([a], [b])` for composite keys instead of one same-named constraint per column.
+6. SqlWriterOleDb: a table with no primary key and no foreign keys leaves a trailing comma before `);`.
+7. DatabaseUtilities: CSV export never closes the quote on the last field (header and rows) and does not double embedded quotes.
+8. Bump `Version` and `FileVersion` to 1.4.1.
 
-Done: abort the transaction when `ExecuteNonQuery`, `ExecuteReader` or `ExecuteScalar` fails, so earlier writes cannot be committed.
+Done:
+
+- Abort the transaction when `ExecuteNonQuery`, `ExecuteReader` or `ExecuteScalar` fails, so earlier writes cannot be committed.
+- Clear the transaction when `Rollback()` throws, so a new transaction can begin.
 
 ## Bug findings (December 2026 review)
 
