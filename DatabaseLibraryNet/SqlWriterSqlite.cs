@@ -31,6 +31,8 @@ public class SqlWriterSqlite : SqlWriter
 	/// <param name="table">The source table structure.</param>
 	/// <param name="isLast">Whether this is the last generated table.</param>
 	/// <returns>The executable SQLite CREATE TABLE statement.</returns>
+	/// <exception cref="NotSupportedException">An AutoNumber column is
+	/// outside the primary key.</exception>
 	public override string GetTableCreateStatement(
 		Table table, bool isLast = false)
 	{
@@ -41,9 +43,16 @@ public class SqlWriterSqlite : SqlWriter
 
 		foreach (KeyValuePair<int, Column> entry in columns)
 		{
-			if (entry.Value.Primary)
+			Column column = entry.Value;
+			if (column.Primary == true)
 			{
-				primaryColumns.Add(entry.Value);
+				primaryColumns.Add(column);
+			}
+			else if (column.ColumnType == ColumnType.AutoNumber)
+			{
+				throw new NotSupportedException(
+					"SQLite cannot generate AutoNumber values for " +
+					$"'{table.Name}.{column.Name}' outside the primary key.");
 			}
 		}
 
