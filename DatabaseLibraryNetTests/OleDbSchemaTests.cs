@@ -168,7 +168,39 @@ internal sealed class OleDbSchemaTests
 		}
 	}
 
+	/// <summary>
+	/// Memo columns are read as Memo, while short text stays String, even
+	/// though Access reports a length of zero for Memo columns.
+	/// </summary>
+	[Test]
+	public void GetTableDistinguishesMemoFromShortText()
+	{
+		ExecuteStatement(
+			"CREATE TABLE [Text Table] ([id] COUNTER PRIMARY KEY, " +
+			"[shortText] TEXT(50), [notes] MEMO)");
+
+		using OleDbSchema schema = new(databaseFile);
+		Table table = schema.GetTable("Text Table");
+
+		using (Assert.EnterMultipleScope())
+		{
+			Assert.That(
+				table.Columns["shortText"].ColumnType,
+				Is.EqualTo(ColumnType.String));
+			Assert.That(table.Columns["shortText"].Length, Is.EqualTo(50));
+			Assert.That(
+				table.Columns["notes"].ColumnType,
+				Is.EqualTo(ColumnType.Memo));
+		}
+	}
+
 	private void CreateTable(string declaration)
+	{
+		ExecuteStatement("CREATE TABLE [Detection Table] ([id] " +
+			declaration + ", [ordinaryNumber] INTEGER)");
+	}
+
+	private void ExecuteStatement(string statement)
 	{
 		string connectionString =
 			OleDbHelper.BuildConnectionString(databaseFile);
@@ -176,9 +208,8 @@ internal sealed class OleDbSchemaTests
 		connection.Open();
 
 		using OleDbCommand command = connection.CreateCommand();
-#pragma warning disable CA2100 // Declarations come only from test cases.
-		command.CommandText = "CREATE TABLE [Detection Table] ([id] " +
-			declaration + ", [ordinaryNumber] INTEGER)";
+#pragma warning disable CA2100 // Statements come only from test cases.
+		command.CommandText = statement;
 #pragma warning restore CA2100
 		command.ExecuteNonQuery();
 	}

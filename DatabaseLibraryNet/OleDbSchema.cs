@@ -21,6 +21,12 @@ using global::Common.Logging;
 #endif
 public class OleDbSchema : DataStoreStructure
 {
+	/// <summary>
+	/// The OLE DB DBCOLUMNFLAGS_ISLONG flag, set for long data columns
+	/// such as Access Memo (Long Text).
+	/// </summary>
+	private const int DbColumnFlagsIsLong = 0x80;
+
 	private static readonly ILog Log = LogManager.GetLogger(
 		System.Reflection.MethodBase.GetCurrentMethod().DeclaringType);
 
@@ -231,7 +237,9 @@ public class OleDbSchema : DataStoreStructure
 				columnType = ColumnType.Number;
 				break;
 			case 130: // String
-				if (length > 255)
+				// Access reports a length of zero for Memo (Long Text)
+				// columns, so the long-data flag identifies them.
+				if ((flags & DbColumnFlagsIsLong) != 0 || length > 255)
 				{
 					columnType = ColumnType.Memo;
 				}

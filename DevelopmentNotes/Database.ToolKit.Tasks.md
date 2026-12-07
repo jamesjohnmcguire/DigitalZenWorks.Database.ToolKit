@@ -2,12 +2,11 @@
 
 One focused commit per item, each with its regression test.
 
-1. DataStoreStructure: `GetColumnType(dataType, length, flags)` at line 248 passes its arguments in the wrong order for the `(dataType, flags, length)` signature.
-2. OleDbSchema: detect Memo columns with the `DBCOLUMNFLAGS_ISLONG` (0x80) flag. Memo length is reported as 0, so Memo currently reads back as `String` and exports as `VARCHAR(0)`. Needs an ACE integration test.
-3. SqlWriterOleDb: emit one `CONSTRAINT PrimaryKey PRIMARY KEY ([a], [b])` for composite keys instead of one same-named constraint per column.
-4. SqlWriterOleDb: a table with no primary key and no foreign keys leaves a trailing comma before `);`.
-5. DatabaseUtilities: CSV export never closes the quote on the last field (header and rows) and does not double embedded quotes.
-6. Bump `Version` and `FileVersion` to 1.4.1.
+1. OleDbSchema: detect Memo columns with the `DBCOLUMNFLAGS_ISLONG` (0x80) flag. Memo length is reported as 0, so Memo currently reads back as `String` and exports as `VARCHAR(0)`. Needs an ACE integration test.
+2. SqlWriterOleDb: emit one `CONSTRAINT PrimaryKey PRIMARY KEY ([a], [b])` for composite keys instead of one same-named constraint per column.
+3. SqlWriterOleDb: a table with no primary key and no foreign keys leaves a trailing comma before `);`.
+4. DatabaseUtilities: CSV export never closes the quote on the last field (header and rows) and does not double embedded quotes.
+5. Bump `Version` and `FileVersion` to 1.4.1.
 
 Done:
 
@@ -16,6 +15,7 @@ Done:
 - Reject a nested `BeginTransaction` with `InvalidOperationException` instead of overwriting the outer transaction (SQLite silently lost all rows).
 - `CloseTransaction` disposes and clears the transaction, so begin/close/begin still works.
 - `GetConstraints` reads foreign keys through the shared schema helper, so they are not lost after an earlier schema read.
+- `FormatColumnFromDataRow` passes flags and length to `GetColumnType` in signature order.
 
 ## Bug findings (December 2026 review)
 
