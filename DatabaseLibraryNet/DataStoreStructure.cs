@@ -245,7 +245,7 @@ public class DataStoreStructure : IDisposable
 			int length = GetColumnLength(row);
 			column.Length = length;
 
-			column.ColumnType = GetColumnType(dataType, length, flags);
+			column.ColumnType = GetColumnType(dataType, flags, length);
 
 			column.Primary = IsPrimaryKey(row);
 
@@ -1201,7 +1201,7 @@ public class DataStoreStructure : IDisposable
 		{
 			string[] tableInformation = [null, null, tableName, null];
 
-			DataTable foreignKeys = connection.GetSchema(
+			DataTable foreignKeys = GetSchema(
 				"ForeignKeys", tableInformation);
 
 			foreach (DataRow row in foreignKeys.Rows)

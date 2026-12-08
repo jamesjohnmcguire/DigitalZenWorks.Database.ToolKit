@@ -53,16 +53,22 @@ public class SqlWriterOleDb : SqlWriter
 
 		SortedList<int, Column> columns = GetOrdinalSortedColumns(table);
 
-		foreach (KeyValuePair<int, Column> entry in columns)
-		{
-			Column column = entry.Value;
+		string primaryKeys = GetPrimaryKeysSql(columns);
+		bool hasConstraints = !string.IsNullOrWhiteSpace(primaryKeys) ||
+			foreignKeys.Count > 0;
 
-			sql += GetColumnSql(column, false);
+		for (int index = 0; index < columns.Count; index++)
+		{
+			Column column = columns.Values[index];
+
+			// Only separate the last column when a constraint follows it.
+			bool isLastItem =
+				index == columns.Count - 1 && hasConstraints == false;
+
+			sql += GetColumnSql(column, isLastItem);
 		}
 
 		bool isPrimaryKeyAdded = false;
-
-		string primaryKeys = GetPrimaryKeysSql(columns);
 
 		if (!string.IsNullOrWhiteSpace(primaryKeys))
 		{
@@ -90,10 +96,13 @@ public class SqlWriterOleDb : SqlWriter
 			sql += GetForeignKeySql(foreignKey, isLastKey);
 		}
 
-		sql += string.Format(
-			CultureInfo.InvariantCulture,
-			"{0});",
-			Environment.NewLine);
+		// Constraint clauses do not end with a line break, but columns do.
+		if (hasConstraints == true)
+		{
+			sql += Environment.NewLine;
+		}
+
+		sql += ");";
 
 		if (isLast == false)
 		{
@@ -137,8 +146,9 @@ public class SqlWriterOleDb : SqlWriter
 			sql += " NOT NULL";
 		}
 
-		if (column.Primary == true ||
-			column.ColumnType == ColumnType.AutoNumber)
+		// Only AutoNumber columns generate values; a primary key on its own
+		// does not.
+		if (column.ColumnType == ColumnType.AutoNumber)
 		{
 			sql += " IDENTITY";
 		}
@@ -298,15 +308,16 @@ public class SqlWriterOleDb : SqlWriter
 	}
 
 	/// <summary>
-	/// Builds the primary-key constraint clauses for the supplied columns.
+	/// Builds the primary-key constraint clause for the supplied columns.
 	/// </summary>
 	/// <param name="columns">The ordered columns to inspect.</param>
-	/// <returns>The SQL primary-key constraint text.</returns>
+	/// <returns>The SQL primary-key constraint text, listing every key
+	/// column, or an empty string when there is no primary key.</returns>
 	private static string GetPrimaryKeysSql(SortedList<int, Column> columns)
 	{
 		string sql = string.Empty;
 
-		bool isFirst = true;
+		List<string> keyColumns = [];
 
 		foreach (KeyValuePair<int, Column> entry in columns)
 		{
@@ -314,20 +325,17 @@ public class SqlWriterOleDb : SqlWriter
 
 			if (column.Primary == true)
 			{
-				if (isFirst == true)
-				{
-					isFirst = false;
-				}
-				else
-				{
-					sql += "," + Environment.NewLine;
-				}
-
-				sql += string.Format(
-					CultureInfo.InvariantCulture,
-					"\tCONSTRAINT PrimaryKey PRIMARY KEY ([{0}])",
-					column.Name);
+				keyColumns.Add("[" + column.Name + "]");
 			}
+		}
+
+		if (keyColumns.Count > 0)
+		{
+			// A table has one primary key, which lists every key column.
+			sql = string.Format(
+				CultureInfo.InvariantCulture,
+				"\tCONSTRAINT PrimaryKey PRIMARY KEY ({0})",
+				string.Join(", ", keyColumns));
 		}
 
 		return sql;

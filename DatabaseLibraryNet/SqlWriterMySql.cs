@@ -9,18 +9,21 @@
 namespace DigitalZenWorks.Database.ToolKit;
 
 using System;
+using System.Collections.Generic;
 using MySql.Data.MySqlClient;
 
 /// <summary>
-/// SQL writer with MySQL text literal and identifier formatting.
+/// SQL writer with MySQL schema, text literal, and identifier formatting.
 /// </summary>
 /// <remarks>
 /// Text literals require backslash escaping to be enabled on the target
-/// server: SQL mode must not include NO_BACKSLASH_ESCAPES. Other inherited
-/// operations retain the base writer's behavior.
+/// server: SQL mode must not include NO_BACKSLASH_ESCAPES.
 /// </remarks>
 public class SqlWriterMySql : SqlWriter
 {
+	/// <inheritdoc />
+	internal override bool UseInlineIntegerPrimaryKey => false;
+
 	/// <summary>
 	/// Ensures a single MySQL identifier is enclosed in backticks.
 	/// </summary>
@@ -108,5 +111,55 @@ public class SqlWriterMySql : SqlWriter
 		}
 
 		return escapedValue;
+	}
+
+	/// <inheritdoc />
+	internal override string GetTableIndexSql(SortedList<int, Column> columns)
+	{
+		Column? firstPrimaryColumn = null;
+		Column? autoNumberColumn = null;
+
+		foreach (Column column in columns.Values)
+		{
+			if (column.Primary == true)
+			{
+				firstPrimaryColumn ??= column;
+			}
+
+			if (column.ColumnType == ColumnType.AutoNumber)
+			{
+				autoNumberColumn = column;
+			}
+		}
+
+		string sql = string.Empty;
+		if (autoNumberColumn != null &&
+			autoNumberColumn != firstPrimaryColumn &&
+			autoNumberColumn.Unique == false)
+		{
+			// MySQL needs an index that starts with the AUTO_INCREMENT column.
+			string identifier = QuoteSchemaIdentifier(autoNumberColumn.Name);
+			sql = "\tINDEX (" + identifier + ")";
+		}
+
+		return sql;
+	}
+
+	/// <inheritdoc />
+	internal override string QuoteSchemaIdentifier(string identifier)
+	{
+#if NETSTANDARD2_1_OR_GREATER || NET5_0_OR_GREATER
+		string escaped = identifier.Replace(
+			"`", "``", StringComparison.Ordinal);
+#else
+		string escaped = identifier.Replace("`", "``");
+#endif
+		return "`" + escaped + "`";
+	}
+
+	/// <inheritdoc />
+	protected override string GetIdentityKeywordText(Column column)
+	{
+		return " AUTO_INCREMENT";
 	}
 }

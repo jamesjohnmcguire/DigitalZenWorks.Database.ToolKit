@@ -8,6 +8,13 @@
 
 A .NET library with a set of database utility classes.
 
+## Generated SQL
+
+The SQL writers prefer ANSI SQL and table-level keys and constraints, and use
+engine-specific forms only where an engine requires them. See
+[SQL generation conventions](https://github.com/jamesjohnmcguire/DigitalZenWorks.Database.ToolKit/blob/main/Documentation/SqlGenerationConventions.md)
+for the rules, required exceptions, and known deviations.
+
 ## SQL text literals
 
 Use `GetTextLiteral` for raw text when generating SQL scripts:
@@ -187,6 +194,33 @@ to the default Access export. Consumers treating obsolete warnings as errors
 will need to migrate or suppress the intentional warnings.
 
 ## Change Log
+
+### 1.4.1
+
+- Prevent partial commits: a failed write, reader, or scalar query inside a
+  transaction now marks it failed, so `CommitTransaction` refuses to commit
+  earlier writes.
+- Clear the transaction when a rollback fails, so a new transaction can
+  begin instead of every later call throwing until `Dispose`.
+- `BeginTransaction` throws `InvalidOperationException` while a transaction
+  is active; on SQLite, nesting previously lost all rows silently.
+  `CloseTransaction` now discards the transaction as well as closing its
+  connection.
+- `GetConstraints` no longer drops foreign keys after an earlier schema
+  read.
+- Read Access Memo (Long Text) columns as `Memo` instead of zero-length
+  `String`.
+- Access SQL writer: emit one `PRIMARY KEY` constraint for composite keys,
+  leave no trailing comma in tables without keys, and declare `IDENTITY`
+  only on AutoNumber columns.
+- CSV export: close the quote on every field, double embedded quotes, and
+  separate fields with a plain comma (RFC 4180) instead of `", "`.
+- Emit primary keys as table-level constraints, including composite keys.
+  Columns in a table-level primary key are now formatted by the new
+  `protected virtual GetColumnSql(Column, bool, bool)` overload. A
+  `SqlWriter` subclass that overrides only `GetColumnSql(Column, bool)`
+  no longer customizes those columns; override the three-argument overload
+  to customize every column.
 
 ### 1.4.0
 

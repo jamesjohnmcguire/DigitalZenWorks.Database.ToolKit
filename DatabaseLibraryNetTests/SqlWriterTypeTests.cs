@@ -15,6 +15,25 @@ using NUnit.Framework;
 internal sealed class SqlWriterTypeTests
 {
 	/// <summary>
+	/// A derived writer can customize a column in a table-level primary key.
+	/// </summary>
+	[Test]
+	public void TableKeyColumnUsesWriterOverride()
+	{
+		Table table = new("Entries");
+		Column column = new("code", ColumnType.VarChar, 20, false, false, null, 1);
+		column.Primary = true;
+		table.AddColumn(column);
+		CaseInsensitiveSqlWriter writer = new();
+
+		string sql = writer.GetTableCreateStatement(table);
+
+		Assert.That(sql, Does.Contain(
+			"\"code\" VARCHAR(20) COLLATE NOCASE NOT NULL,\n" +
+			"\tPRIMARY KEY (\"code\")"));
+	}
+
+	/// <summary>
 	/// Checks generic declarations and the Access-specific differences.
 	/// </summary>
 	/// <param name="type">The source column type.</param>

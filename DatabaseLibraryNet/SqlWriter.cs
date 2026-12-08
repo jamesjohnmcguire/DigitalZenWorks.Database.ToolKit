@@ -22,6 +22,7 @@ using System.Text.RegularExpressions;
 public class SqlWriter
 {
 	private const string DateFormat = "yyyy-MM-dd";
+	private const string IntegerColumnType = " INTEGER";
 
 	private readonly string[] rowColumnValues;
 
@@ -49,6 +50,11 @@ public class SqlWriter
 	/// Gets the default line ending string used in SQL statements.
 	/// </summary>
 	public virtual string DefaultLineEnding => "\n";
+
+	/// <summary>
+	/// Gets a value indicating whether to format a sole INTEGER key inline.
+	/// </summary>
+	internal virtual bool UseInlineIntegerPrimaryKey => true;
 
 	/// <summary>
 	/// Create Insert Statement.
@@ -542,42 +548,38 @@ public class SqlWriter
 
 		Collection<ForeignKey> foreignKeys = table.ForeignKeys;
 
-		string sql = string.Format(
-			CultureInfo.InvariantCulture,
-			"CREATE TABLE \"{0}\"",
-			table.Name);
+		string sql = "CREATE TABLE " + QuoteSchemaIdentifier(table.Name);
 		sql += DefaultLineEnding + "(" + DefaultLineEnding;
 
 		SortedList<int, Column> columns = GetOrdinalSortedColumns(table);
+		List<string> primaryKeyColumns = GetTablePrimaryKeyColumns(columns);
 
-		for (int index = 0; index < columns.Count; index++)
+		string indexSql = GetTableIndexSql(columns);
+		bool hasTablePrimaryKey = primaryKeyColumns.Count > 0;
+		bool hasIndex = indexSql.Length > 0;
+		bool hasFollowingDefinitions = hasIndex || foreignKeys.Count > 0;
+
+		sql += GetColumnsSql(
+			columns, hasTablePrimaryKey, hasFollowingDefinitions);
+
+		if (hasTablePrimaryKey == true)
 		{
-			Column column = columns.Values[index];
-
-			bool isLastColumn = false;
-
-			if (index == columns.Count - 1 && foreignKeys.Count == 0)
-			{
-				isLastColumn = true;
-			}
-
-			sql += GetColumnSql(column, isLastColumn);
+			sql += GetTablePrimaryKeysSql(
+				primaryKeyColumns, hasFollowingDefinitions);
 		}
 
-		// These seem to be in reverse order.
-		for (int index = foreignKeys.Count - 1; index >= 0; index--)
+		if (hasIndex == true)
 		{
-			ForeignKey foreignKey = foreignKeys[index];
-
-			bool isLastKey = false;
-
-			if (index == 0)
+			sql += indexSql;
+			if (foreignKeys.Count > 0)
 			{
-				isLastKey = true;
+				sql += ",";
 			}
 
-			sql += GetForeignKeySql(foreignKey, isLastKey);
+			sql += DefaultLineEnding;
 		}
+
+		sql += GetForiegnKeysSql(foreignKeys);
 
 		if (foreignKeys.Count > 0)
 		{
@@ -637,6 +639,27 @@ public class SqlWriter
 	}
 
 	/// <summary>
+	/// Gets a dialect-specific index definition for the table, if needed.
+	/// </summary>
+	/// <param name="columns">The columns in table order.</param>
+	/// <returns>An index definition without a trailing comma or newline,
+	/// or an empty string when no index is needed.</returns>
+	internal virtual string GetTableIndexSql(SortedList<int, Column> columns)
+	{
+		return string.Empty;
+	}
+
+	/// <summary>
+	/// Quotes an identifier for a schema statement.
+	/// </summary>
+	/// <param name="identifier">The raw identifier.</param>
+	/// <returns>The quoted identifier.</returns>
+	internal virtual string QuoteSchemaIdentifier(string identifier)
+	{
+		return "\"" + identifier + "\"";
+	}
+
+	/// <summary>
 	/// Formats a supported foreign key action with leading SQL whitespace.
 	/// </summary>
 	/// <param name="actionItem">The DELETE or UPDATE operation.</param>
@@ -693,7 +716,11 @@ public class SqlWriter
 	/// <remarks>The generated SQL includes the column name, type, and
 	/// applicable constraints such as UNIQUE, NOT NULL, IDENTITY, and
 	/// DEFAULT. The output is intended for use in table creation scripts
-	/// and ends with a comma and newline.</remarks>
+	/// and ends with a comma and newline.
+	/// <para>Columns in a table-level primary key are formatted by
+	/// <see cref="GetColumnSql(Column, bool, bool)"/> instead of this
+	/// overload. Override that overload to customize every column.</para>
+	/// </remarks>
 	/// <param name="column">The column for which to generate the SQL
 	/// definition. Cannot be null.</param>
 	/// <param name="isLast">Indicates whether this column is the last
@@ -705,7 +732,29 @@ public class SqlWriter
 	{
 		ArgumentGuard.ThrowIfNull(column, nameof(column));
 
-		string sql = "\t\"" + column.Name + "\"";
+		string sql = GetColumnSql(column, isLast, true);
+
+		return sql;
+	}
+
+	/// <summary>
+	/// Formats a column with the primary key placement chosen for its table.
+	/// </summary>
+	/// <remarks>Every column in a table statement is formatted by this
+	/// overload, either directly or through
+	/// <see cref="GetColumnSql(Column, bool)"/>, so it is the overload to
+	/// override when customizing column definitions.</remarks>
+	/// <param name="column">The column to format.</param>
+	/// <param name="isLast">Whether this is the final table definition.</param>
+	/// <param name="useInlinePrimaryKey">Whether a primary key clause may
+	/// be included in the column definition.</param>
+	/// <returns>The formatted column definition.</returns>
+	protected virtual string GetColumnSql(
+		Column column, bool isLast, bool useInlinePrimaryKey)
+	{
+		ArgumentGuard.ThrowIfNull(column, nameof(column));
+
+		string sql = "\t" + QuoteSchemaIdentifier(column.Name);
 
 		string columnType = GetColumnTypeText(column);
 		sql += columnType;
@@ -720,13 +769,24 @@ public class SqlWriter
 			sql += GetIdentityKeywordText(column);
 		}
 
-		if (column.Primary == true)
-		{
-			sql += " PRIMARY KEY AUTOINCREMENT";
-		}
-		else if (column.Nullable == false)
+		bool autoIncrement =
+			useInlinePrimaryKey == true &&
+			column.Primary == true &&
+			columnType.Equals(IntegerColumnType, StringComparison.Ordinal);
+
+		if (column.Nullable == false && autoIncrement == false)
 		{
 			sql += " NOT NULL";
+		}
+
+		if (useInlinePrimaryKey == true && column.Primary == true)
+		{
+			sql += " PRIMARY KEY";
+
+			if (autoIncrement == true)
+			{
+				sql += " AUTOINCREMENT";
+			}
 		}
 
 		if (!string.IsNullOrWhiteSpace(column.DefaultValue))
@@ -766,7 +826,7 @@ public class SqlWriter
 		{
 			ColumnType.AutoNumber or ColumnType.Identity or
 				ColumnType.Number or ColumnType.Int or
-				ColumnType.Integer or ColumnType.Long => " INTEGER",
+				ColumnType.Integer or ColumnType.Long => IntegerColumnType,
 			ColumnType.BigInt => " BIGINT",
 			ColumnType.SmallInt => " SMALLINT",
 			ColumnType.Byte or ColumnType.TinyInt => " SMALLINT",
@@ -877,18 +937,18 @@ public class SqlWriter
 		const string references = "REFERENCES";
 
 		const string statement =
-			"\t{0} \"{1}\" {2}(\"{3}\") {4} \"{5}\"(\"{6}\")";
+			"\t{0} {1} {2}({3}) {4} {5}({6})";
 
 		string sql = string.Format(
 			CultureInfo.InvariantCulture,
 			statement,
 			constraint,
-			foreignKey.Name,
+			QuoteSchemaIdentifier(foreignKey.Name),
 			key,
-			foreignKey.ReferencingColumn,
+			QuoteSchemaIdentifier(foreignKey.ReferencingColumn),
 			references,
-			foreignKey.ReferencedTable,
-			foreignKey.ReferencedColumn);
+			QuoteSchemaIdentifier(foreignKey.ReferencedTable),
+			QuoteSchemaIdentifier(foreignKey.ReferencedColumn));
 
 		if (foreignKey.OnDeleteAction == ConstraintAction.Cascade)
 		{
@@ -1108,5 +1168,101 @@ public class SqlWriter
 		}
 
 		return dataItem;
+	}
+
+	private string GetColumnsSql(
+		SortedList<int, Column> columns,
+		bool hasTablePrimaryKey,
+		bool hasFollowingDefinitions)
+	{
+		string columnsSql = string.Empty;
+
+		for (int index = 0; index < columns.Count; index++)
+		{
+			Column column = columns.Values[index];
+
+			bool isLastColumn =
+				index == columns.Count - 1 &&
+				hasTablePrimaryKey == false &&
+				hasFollowingDefinitions == false;
+
+			if (hasTablePrimaryKey == true && column.Primary == true)
+			{
+				columnsSql += GetColumnSql(column, isLastColumn, false);
+			}
+			else
+			{
+				columnsSql += GetColumnSql(column, isLastColumn);
+			}
+		}
+
+		return columnsSql;
+	}
+
+	private string GetForiegnKeysSql(Collection<ForeignKey> foreignKeys)
+	{
+		string foreignKeysSql = string.Empty;
+
+		// Preserve the historical export order: last foreign key first.
+		for (int index = foreignKeys.Count - 1; index >= 0; index--)
+		{
+			ForeignKey foreignKey = foreignKeys[index];
+
+			bool isLastKey = false;
+
+			if (index == 0)
+			{
+				isLastKey = true;
+			}
+
+			foreignKeysSql += GetForeignKeySql(foreignKey, isLastKey);
+		}
+
+		return foreignKeysSql;
+	}
+
+	private List<string> GetTablePrimaryKeyColumns(
+		SortedList<int, Column> columns)
+	{
+		List<Column> primaryColumns = [];
+
+		foreach (Column column in columns.Values)
+		{
+			if (column.Primary == true)
+			{
+				primaryColumns.Add(column);
+			}
+		}
+
+		// A single INTEGER key uses the inline AUTOINCREMENT declaration.
+		if (UseInlineIntegerPrimaryKey == true && primaryColumns.Count == 1)
+		{
+			string columnType = GetColumnTypeText(primaryColumns[0]);
+			if (columnType.Equals(IntegerColumnType, StringComparison.Ordinal))
+			{
+				return [];
+			}
+		}
+
+		return primaryColumns.ConvertAll(
+			column => QuoteSchemaIdentifier(column.Name));
+	}
+
+	private string GetTablePrimaryKeysSql(
+		List<string> primaryKeyColumns, bool hasFollowingDefinitions)
+	{
+		string primaryKeysSql = string.Empty;
+
+		string keyColumns = string.Join(", ", primaryKeyColumns);
+		primaryKeysSql += "\tPRIMARY KEY (" + keyColumns + ")";
+
+		if (hasFollowingDefinitions == true)
+		{
+			primaryKeysSql += ",";
+		}
+
+		primaryKeysSql += DefaultLineEnding;
+
+		return primaryKeysSql;
 	}
 }

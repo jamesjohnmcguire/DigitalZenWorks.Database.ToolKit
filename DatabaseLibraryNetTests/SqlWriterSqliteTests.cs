@@ -113,6 +113,54 @@ internal sealed class SqlWriterSqliteTests
 	}
 
 	/// <summary>
+	/// Ordinary keys use a table constraint and retain their column types.
+	/// </summary>
+	/// <param name="type">The source column type.</param>
+	/// <param name="sqlType">The expected SQLite column type.</param>
+	[TestCase(ColumnType.VarChar, "TEXT")]
+	[TestCase(ColumnType.Integer, "INT")]
+	public void OrdinaryPrimaryKeyUsesTableConstraint(
+		ColumnType type, string sqlType)
+	{
+		Table table = new("Entries");
+		Column column = new("code", type, 20, false, false, null, 1);
+		column.Primary = true;
+		table.AddColumn(column);
+		string expected =
+			"\t\"code\" " + sqlType + " NOT NULL,\n\tPRIMARY KEY (\"code\")\n);";
+
+		string sql = writer.GetTableCreateStatement(table);
+
+		Assert.That(sql, Does.Contain(expected));
+	}
+
+	/// <summary>
+	/// A separate AutoNumber column cannot use SQLite's rowid generation.
+	/// </summary>
+	[Test]
+	public void RejectsAutoNumberOutsidePrimaryKey()
+	{
+		Table table = new("Entries");
+		Column key =
+			new("code", ColumnType.VarChar, 20, false, false, null, 1);
+		key.Primary = true;
+		table.AddColumn(key);
+
+		Column sequence =
+			new("sequenceId", ColumnType.AutoNumber, 0, false, false, null, 2);
+		table.AddColumn(sequence);
+
+		NotSupportedException error = Assert.Throws<NotSupportedException>(
+			() => writer.GetTableCreateStatement(table));
+
+		using (Assert.EnterMultipleScope())
+		{
+			Assert.That(error.Message, Does.Contain("Entries"));
+			Assert.That(error.Message, Does.Contain("sequenceId"));
+		}
+	}
+
+	/// <summary>
 	/// What: columns are emitted in ordinal Position order, not
 	/// Dictionary insertion/iteration order.
 	/// How: builds the Products table (whose fixture columns are added

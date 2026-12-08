@@ -31,6 +31,8 @@ public class SqlWriterSqlite : SqlWriter
 	/// <param name="table">The source table structure.</param>
 	/// <param name="isLast">Whether this is the last generated table.</param>
 	/// <returns>The executable SQLite CREATE TABLE statement.</returns>
+	/// <exception cref="NotSupportedException">An AutoNumber column is
+	/// outside the primary key.</exception>
 	public override string GetTableCreateStatement(
 		Table table, bool isLast = false)
 	{
@@ -41,24 +43,35 @@ public class SqlWriterSqlite : SqlWriter
 
 		foreach (KeyValuePair<int, Column> entry in columns)
 		{
-			if (entry.Value.Primary)
+			Column column = entry.Value;
+			if (column.Primary == true)
 			{
-				primaryColumns.Add(entry.Value);
+				primaryColumns.Add(column);
+			}
+			else if (column.ColumnType == ColumnType.AutoNumber)
+			{
+				throw new NotSupportedException(
+					"SQLite cannot generate AutoNumber values for " +
+					$"'{table.Name}.{column.Name}' outside the primary key.");
 			}
 		}
+
+		bool useInlinePrimaryKey = primaryColumns.Count == 1 &&
+			primaryColumns[0].ColumnType is
+				ColumnType.AutoNumber or ColumnType.Identity;
 
 		List<string> definitions = [];
 
 		foreach (KeyValuePair<int, Column> entry in columns)
 		{
-			string column =
-				GetSqliteColumnSql(entry.Value, primaryColumns.Count);
+			string column = GetSqliteColumnSql(
+				entry.Value, primaryColumns.Count, useInlinePrimaryKey);
 			definitions.Add(column);
 		}
 
-		if (primaryColumns.Count > 1)
+		if (primaryColumns.Count > 0 && useInlinePrimaryKey == false)
 		{
-			string key = GetCompositePrimaryKeySql(primaryColumns);
+			string key = GetTablePrimaryKeySql(primaryColumns);
 			definitions.Add(key);
 		}
 
@@ -264,7 +277,7 @@ public class SqlWriterSqlite : SqlWriter
 		return string.Empty;
 	}
 
-	private static string GetCompositePrimaryKeySql(
+	private static string GetTablePrimaryKeySql(
 		IList<Column> primaryColumns)
 	{
 		List<string> names = [];
@@ -334,14 +347,13 @@ public class SqlWriterSqlite : SqlWriter
 		return escaped;
 	}
 
-	private string GetSqliteColumnSql(Column column, int primaryKeyCount)
+	private string GetSqliteColumnSql(
+		Column column, int primaryKeyCount, bool useInlinePrimaryKey)
 	{
-		bool isAutomatic = column.ColumnType == ColumnType.AutoNumber ||
-			column.ColumnType == ColumnType.Identity;
-
 		string columnType = GetColumnTypeText(column);
 
-		if (column.Primary && primaryKeyCount == 1 && isAutomatic == false &&
+		if (column.Primary == true && primaryKeyCount == 1 &&
+			useInlinePrimaryKey == false &&
 			columnType.Equals(" INTEGER", StringComparison.Ordinal))
 		{
 			// Need to use " INT" instead of " INTEGER" because SQLite treats
@@ -358,22 +370,11 @@ public class SqlWriterSqlite : SqlWriter
 			sql += " UNIQUE";
 		}
 
-		if (column.Primary)
+		if (column.Primary == true && useInlinePrimaryKey == true)
 		{
-			if (primaryKeyCount == 1 && isAutomatic)
-			{
-				sql += " PRIMARY KEY AUTOINCREMENT";
-			}
-			else if (primaryKeyCount == 1)
-			{
-				sql += " NOT NULL PRIMARY KEY";
-			}
-			else
-			{
-				sql += " NOT NULL";
-			}
+			sql += " PRIMARY KEY AUTOINCREMENT";
 		}
-		else if (!column.Nullable)
+		else if (column.Primary == true || column.Nullable == false)
 		{
 			sql += " NOT NULL";
 		}

@@ -59,6 +59,11 @@ public class DataStorage : IDataStorage
 	private DbTransaction databaseTransaction;
 
 	/// <summary>
+	/// Whether a failed transaction still requires an explicit reset.
+	/// </summary>
+	private bool transactionFailed;
+
+	/// <summary>
 	/// Initializes a new instance of the <see cref="DataStorage"/> class.
 	/// </summary>
 	public DataStorage()
@@ -301,15 +306,32 @@ public class DataStorage : IDataStorage
 	/// <summary>
 	/// This opens a connection and begins the transaction.
 	/// </summary>
+	/// <exception cref="InvalidOperationException">
+	/// A transaction is already active. Commit, roll back, or close it
+	/// first; nested transactions are not supported.
+	/// </exception>
 	public void BeginTransaction()
 	{
+		if (databaseTransaction != null)
+		{
+			throw new InvalidOperationException(
+				"A transaction is already active. Commit, roll back, or " +
+				"close it before beginning another.");
+		}
+
 		try
 		{
 			bool returnCode = Initialize();
 
 			if (returnCode == true)
 			{
+				if (transactionFailed == true)
+				{
+					RollbackActiveTransaction();
+				}
+
 				databaseTransaction = Connection.BeginTransaction();
+				transactionFailed = false;
 			}
 		}
 		catch (Exception exception)
@@ -322,18 +344,33 @@ public class DataStorage : IDataStorage
 	}
 
 	/// <summary>
-	/// This closes the transaction.
+	/// This closes the transaction and its connection. Uncommitted work is
+	/// rolled back.
 	/// </summary>
 	public void CloseTransaction()
 	{
-		databaseTransaction?.Connection.Close();
+		if (databaseTransaction != null)
+		{
+			DbConnection transactionConnection =
+				databaseTransaction.Connection;
+
+			databaseTransaction.Dispose();
+			databaseTransaction = null;
+
+			transactionConnection?.Close();
+		}
 	}
 
 	/// <summary>
 	/// This commits the transaction.
 	/// </summary>
+	/// <exception cref="InvalidOperationException">
+	/// The transaction failed and must be rolled back or restarted.
+	/// </exception>
 	public void CommitTransaction()
 	{
+		ThrowIfTransactionFailed();
+
 		if (databaseTransaction != null)
 		{
 			databaseTransaction.Commit();
@@ -344,11 +381,12 @@ public class DataStorage : IDataStorage
 	}
 
 	/// <summary>
-	/// This rolls back the transaction.
+	/// Rolls back the active transaction and resets any failure state.
 	/// </summary>
 	public void RollbackTransaction()
 	{
-		databaseTransaction?.Rollback();
+		RollbackActiveTransaction();
+		transactionFailed = false;
 	}
 
 	/// Method <c>CanQuery.</c>
@@ -418,6 +456,8 @@ public class DataStorage : IDataStorage
 				}
 				catch (Exception exception)
 				{
+					AbortTransaction();
+
 					Log.Error(exception.ToString());
 
 					throw;
@@ -449,7 +489,18 @@ public class DataStorage : IDataStorage
 		{
 			if (command != null)
 			{
-				dbDataReader = command.ExecuteReader();
+				try
+				{
+					dbDataReader = command.ExecuteReader();
+				}
+				catch (Exception exception)
+				{
+					AbortTransaction();
+
+					Log.Error(exception.ToString());
+
+					throw;
+				}
 			}
 		}
 
@@ -553,19 +604,9 @@ public class DataStorage : IDataStorage
 					m => m("OK - getDataSet - Query: {0}", sql));
 			}
 		}
-		catch (NullReferenceException exception)
-		{
-			RollbackTransaction();
-
-			string message = Strings.Exception + exception;
-			Log.Error(message);
-
-			message = Strings.Command + sql;
-			Log.Error(message);
-		}
 		catch (Exception exception)
 		{
-			RollbackTransaction();
+			AbortTransaction();
 
 			string message = Strings.Exception + exception;
 			Log.Error(message);
@@ -573,7 +614,11 @@ public class DataStorage : IDataStorage
 			message = Strings.Command + sql;
 			Log.Error(message);
 
-			throw;
+			if (transactionFailed == true ||
+				exception is not NullReferenceException)
+			{
+				throw;
+			}
 		}
 		finally
 		{
@@ -677,11 +722,13 @@ public class DataStorage : IDataStorage
 	/// <returns>object item.</returns>
 	public int Insert(string sql, IDictionary<string, object> values)
 	{
+		ThrowIfTransactionFailed();
+
 		int returnCode;
+		bool finishTransaction = false;
 
 		try
 		{
-			bool finishTransaction = false;
 			if (databaseTransaction == null)
 			{
 				BeginTransaction();
@@ -706,7 +753,13 @@ public class DataStorage : IDataStorage
 		}
 		catch (Exception exception)
 		{
-			RollbackTransaction();
+			AbortTransaction();
+
+			// An implicit transaction belongs to this Insert call.
+			if (finishTransaction == true && databaseTransaction == null)
+			{
+				transactionFailed = false;
+			}
 
 			string message = Strings.Exception + exception;
 			Log.Error(message);
@@ -795,6 +848,31 @@ public class DataStorage : IDataStorage
 	}
 
 	/// <summary>
+	/// Rolls back an active transaction after an operation fails.
+	/// </summary>
+	internal void AbortTransaction()
+	{
+		if (databaseTransaction != null && transactionFailed == false)
+		{
+			transactionFailed = true;
+
+			try
+			{
+				RollbackActiveTransaction();
+			}
+			catch (Exception exception) when
+			(
+				exception is DbException or
+				InvalidOperationException or ArgumentException
+			)
+			{
+				// Preserve the error from the operation that failed.
+				Log.Error(Strings.Exception + exception);
+			}
+		}
+	}
+
+	/// <summary>
 	/// Dispose.
 	/// </summary>
 	/// <param name="disposing">Indicates whether it is
@@ -838,6 +916,8 @@ public class DataStorage : IDataStorage
 	protected virtual DbCommand GetCommandObject(
 		string sql, IDictionary<string, object> values)
 	{
+		ThrowIfTransactionFailed();
+
 		DbCommand command = null;
 
 		try
@@ -872,7 +952,7 @@ public class DataStorage : IDataStorage
 		}
 		catch (Exception exception)
 		{
-			RollbackTransaction();
+			AbortTransaction();
 
 			string message = Strings.Exception + exception;
 			Log.Error(message);
@@ -1014,7 +1094,20 @@ public class DataStorage : IDataStorage
 		{
 			if (command != null)
 			{
-				object field = command.ExecuteScalar();
+				object field;
+
+				try
+				{
+					field = command.ExecuteScalar();
+				}
+				catch (Exception exception)
+				{
+					AbortTransaction();
+
+					Log.Error(exception.ToString());
+
+					throw;
+				}
 
 				if (field != null)
 				{
@@ -1074,7 +1167,7 @@ public class DataStorage : IDataStorage
 		}
 		catch (Exception exception)
 		{
-			RollbackTransaction();
+			AbortTransaction();
 
 			string message = Strings.Exception + exception;
 			Log.Error(message);
@@ -1083,5 +1176,33 @@ public class DataStorage : IDataStorage
 		}
 
 		return returnValue;
+	}
+
+	private void RollbackActiveTransaction()
+	{
+		if (databaseTransaction != null)
+		{
+			try
+			{
+				databaseTransaction.Rollback();
+			}
+			finally
+			{
+				// A transaction whose rollback fails cannot be reused, so
+				// always release it to allow a new transaction to begin.
+				databaseTransaction.Dispose();
+				databaseTransaction = null;
+			}
+		}
+	}
+
+	private void ThrowIfTransactionFailed()
+	{
+		if (transactionFailed == true)
+		{
+			throw new InvalidOperationException(
+				"The transaction failed. Roll it back or start a new " +
+				"transaction before continuing.");
+		}
 	}
 }
