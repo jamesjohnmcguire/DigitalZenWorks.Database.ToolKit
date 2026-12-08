@@ -45,6 +45,28 @@ internal sealed class SqlWriterOleDbTests
 	}
 
 	/// <summary>
+	/// Only AutoNumber columns are declared IDENTITY; other primary-key
+	/// columns are ordinary values.
+	/// </summary>
+	/// <param name="type">The primary-key column type.</param>
+	/// <param name="declaration">The expected column declaration.</param>
+	[TestCase(ColumnType.AutoNumber, "[id] INTEGER NOT NULL IDENTITY,")]
+	[TestCase(ColumnType.Number, "[id] INTEGER NOT NULL,")]
+	[TestCase(ColumnType.VarChar, "[id] VARCHAR(10) NOT NULL,")]
+	public void OnlyAutoNumberKeyIsIdentity(
+		ColumnType type, string declaration)
+	{
+		Table table = new("Entries");
+		Column key = new("id", type, 10, false, false, null, 1);
+		key.Primary = true;
+		table.AddColumn(key);
+
+		string sql = new SqlWriterOleDb().GetTableCreateStatement(table);
+
+		Assert.That(sql, Does.Contain("\t" + declaration + Environment.NewLine));
+	}
+
+	/// <summary>
 	/// A table without keys ends its last column without a comma.
 	/// </summary>
 	[Test]

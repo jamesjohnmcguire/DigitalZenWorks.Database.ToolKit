@@ -716,7 +716,11 @@ public class SqlWriter
 	/// <remarks>The generated SQL includes the column name, type, and
 	/// applicable constraints such as UNIQUE, NOT NULL, IDENTITY, and
 	/// DEFAULT. The output is intended for use in table creation scripts
-	/// and ends with a comma and newline.</remarks>
+	/// and ends with a comma and newline.
+	/// <para>Columns in a table-level primary key are formatted by
+	/// <see cref="GetColumnSql(Column, bool, bool)"/> instead of this
+	/// overload. Override that overload to customize every column.</para>
+	/// </remarks>
 	/// <param name="column">The column for which to generate the SQL
 	/// definition. Cannot be null.</param>
 	/// <param name="isLast">Indicates whether this column is the last
@@ -736,6 +740,10 @@ public class SqlWriter
 	/// <summary>
 	/// Formats a column with the primary key placement chosen for its table.
 	/// </summary>
+	/// <remarks>Every column in a table statement is formatted by this
+	/// overload, either directly or through
+	/// <see cref="GetColumnSql(Column, bool)"/>, so it is the overload to
+	/// override when customizing column definitions.</remarks>
 	/// <param name="column">The column to format.</param>
 	/// <param name="isLast">Whether this is the final table definition.</param>
 	/// <param name="useInlinePrimaryKey">Whether a primary key clause may

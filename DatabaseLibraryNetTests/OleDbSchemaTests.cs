@@ -194,6 +194,42 @@ internal sealed class OleDbSchemaTests
 		}
 	}
 
+	/// <summary>
+	/// The Access writer's statement for a composite integer key runs on
+	/// Access and reads back with both columns in the key.
+	/// </summary>
+	[Test]
+	public void GeneratedCompositeKeyTableRunsOnAccess()
+	{
+		Table table = new("Composite Table");
+		Column first = new("a", ColumnType.Number, 0, false, false, null, 1);
+		first.Primary = true;
+		table.AddColumn(first);
+		Column second = new("b", ColumnType.Number, 0, false, false, null, 2);
+		second.Primary = true;
+		table.AddColumn(second);
+
+		string sql = new SqlWriterOleDb().GetTableCreateStatement(
+			table, isLast: true);
+
+		ExecuteStatement(sql);
+
+		using OleDbSchema schema = new(databaseFile);
+		Table readTable = schema.GetTable("Composite Table");
+
+		using (Assert.EnterMultipleScope())
+		{
+			Assert.That(readTable.Columns["a"].Primary, Is.True);
+			Assert.That(readTable.Columns["b"].Primary, Is.True);
+			Assert.That(
+				readTable.Columns["a"].ColumnType,
+				Is.EqualTo(ColumnType.Number));
+			Assert.That(
+				readTable.Columns["b"].ColumnType,
+				Is.EqualTo(ColumnType.Number));
+		}
+	}
+
 	private void CreateTable(string declaration)
 	{
 		ExecuteStatement("CREATE TABLE [Detection Table] ([id] " +

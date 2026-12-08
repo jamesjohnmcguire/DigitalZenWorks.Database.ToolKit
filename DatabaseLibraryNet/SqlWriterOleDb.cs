@@ -146,8 +146,9 @@ public class SqlWriterOleDb : SqlWriter
 			sql += " NOT NULL";
 		}
 
-		if (column.Primary == true ||
-			column.ColumnType == ColumnType.AutoNumber)
+		// Only AutoNumber columns generate values; a primary key on its own
+		// does not.
+		if (column.ColumnType == ColumnType.AutoNumber)
 		{
 			sql += " IDENTITY";
 		}
