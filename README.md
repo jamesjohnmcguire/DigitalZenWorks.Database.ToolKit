@@ -195,6 +195,15 @@ will need to migrate or suppress the intentional warnings.
 
 ## Change Log
 
+### 1.4.1
+
+- Emit primary keys as table-level constraints, including composite keys.
+  Columns in a table-level primary key are now formatted by the new
+  `protected virtual GetColumnSql(Column, bool, bool)` overload. A
+  `SqlWriter` subclass that overrides only `GetColumnSql(Column, bool)`
+  no longer customizes those columns; override the three-argument overload
+  to customize every column.
+
 ### 1.4.0
 
 - Add `DatabaseFileInspector.GetDatabaseFileType` as the public file-type

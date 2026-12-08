@@ -62,8 +62,6 @@ Current output that does not yet follow these conventions:
 - **All writers:** single-column `UNIQUE` is emitted as a column attribute.
   The table-level form is `UNIQUE ("column")` or
   `CONSTRAINT "name" UNIQUE ("column")`.
-- **Access writer:** adds `IDENTITY` to every primary-key column, not only
-  AutoNumber columns.
 
 Changing generated output is a behavior change for anyone comparing or
 replaying scripts. Plan these fixes for a minor or major release, with tests
