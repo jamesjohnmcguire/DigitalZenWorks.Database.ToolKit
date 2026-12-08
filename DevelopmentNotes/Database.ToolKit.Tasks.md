@@ -1,8 +1,6 @@
 ## 1.4.1 release
 
-One focused commit per item, each with its regression test.
-
-1. Bump `Version` and `FileVersion` to 1.4.1, and list the 1.4.1 fixes in the README change log.
+One focused commit per item, each with its regression test. All items are done; the release is ready to merge to `main`.
 
 Done:
 
@@ -19,6 +17,7 @@ Done:
 - `SqlWriterOleDb` declares `IDENTITY` only on AutoNumber columns, not on every primary-key column.
 - Document `GetColumnSql(Column, bool, bool)` as the override point, with a 1.4.1 change log notice for subclasses overriding only `GetColumnSql(Column, bool)`.
 - CSV export separates fields with a plain comma (RFC 4180) instead of `", "`.
+- Bump `Version` and `FileVersion` to 1.4.1 and list the fixes in the README change log. After 1.4.1 is published, raise `PackageValidationBaselineVersion` to 1.4.1 for the next release.
 
 ## Bug findings (December 2026 review)
 
