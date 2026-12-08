@@ -214,9 +214,11 @@ public static class DatabaseUtilities
 		file.Write(escaped);
 		file.Write("\"");
 
+		// RFC 4180 separates fields with a bare comma; a following space
+		// would become part of the next field.
 		if (isLast == false)
 		{
-			file.Write(", ");
+			file.Write(",");
 		}
 	}
 }

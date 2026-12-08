@@ -19,14 +19,15 @@ internal sealed class DatabaseUtilitiesTests
 {
 	private static readonly string[] ExpectedQuotedLines =
 	[
-		"\"id\", \"label\"",
-		"\"1\", \"He said \"\"hi\"\"\"",
-		"\"2\", \"\"",
+		"\"id\",\"label\"",
+		"\"1\",\"He said \"\"hi\"\"\"",
+		"\"2\",\"\"",
 	];
 
 	/// <summary>
-	/// Every field, including the last, is enclosed in quotes, and quotes
-	/// inside a value are doubled.
+	/// Every field, including the last, is enclosed in quotes, quotes
+	/// inside a value are doubled, and fields are separated by a plain
+	/// comma (RFC 4180).
 	/// </summary>
 	[Test]
 	public void ExportDataTableToCsvQuotesEveryField()

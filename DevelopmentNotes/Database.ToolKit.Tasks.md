@@ -2,9 +2,7 @@
 
 One focused commit per item, each with its regression test.
 
-1. DatabaseUtilities: separate CSV fields with a plain comma instead of `", "`, so strict (RFC 4180) parsers do not read the space and quotes as part of the next field.
-2. SqlWriter: document `GetColumnSql(Column, bool, bool)` as the override point and add a 1.4.1 changelog notice for subclasses overriding only `GetColumnSql(Column, bool)`.
-3. Bump `Version` and `FileVersion` to 1.4.1.
+1. Bump `Version` and `FileVersion` to 1.4.1, and list the 1.4.1 fixes in the README change log.
 
 Done:
 
@@ -19,6 +17,8 @@ Done:
 - `SqlWriterOleDb` leaves no trailing comma when a table has no primary key or foreign keys.
 - CSV export closes the quote on every field and doubles embedded quotes.
 - `SqlWriterOleDb` declares `IDENTITY` only on AutoNumber columns, not on every primary-key column.
+- Document `GetColumnSql(Column, bool, bool)` as the override point, with a 1.4.1 change log notice for subclasses overriding only `GetColumnSql(Column, bool)`.
+- CSV export separates fields with a plain comma (RFC 4180) instead of `", "`.
 
 ## Bug findings (December 2026 review)
 
@@ -27,7 +27,6 @@ Done:
 - SqlWriter / SqlWriterMySql: about 17 `ColumnType` values map to an empty type (MediumText, TinyText, MediumInt, LongBlob, MediumBlob, Enum, Set, Year, Xml, UniqueIdentifier, DateTime2, DateTimeOffset, SmallDateTime, NText, Image, Hyperlink, LookupWizard), so MySQL DDL has bare column names.
 - SqlWriter: the generic writer emits `INTEGER IDENTITY PRIMARY KEY AUTOINCREMENT` for an AutoNumber key, and adds `AUTOINCREMENT` to ordinary integer primary keys.
 - SqlWriterSqlite: an AutoNumber column inside a composite key silently loses generation, and a non-primary `Identity` column is ignored. MySQL handles both.
-- SqlWriter: table-level primary-key columns now use the 3-argument `GetColumnSql`. A subclass overriding only the 2-argument `protected virtual` overload loses its customisation for those columns. Decide before release.
 - DataDefinition: `GetColumnType(string)` never returns `NVarChar` or `NChar`, because `VARCHAR` and `CHAR` match first.
 - DataDefinition: `ExecuteNonQueries` and `ImportSchema` return `true` even when every statement fails.
 - TableSet: `OrderTables` matches foreign-key targets case-sensitively, so a reference to `products` does not order `Products` first.
