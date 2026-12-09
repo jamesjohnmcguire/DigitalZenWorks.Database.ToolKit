@@ -17,6 +17,7 @@
 
 *.Access.Test.sql text eol=crlf
 *.Ansi.Test.sql text eol=lf
+*.MySql.Test.sql text eol=lf
 *.Sqlite.Test.sql text eol=lf
 
 *.md text eol=lf

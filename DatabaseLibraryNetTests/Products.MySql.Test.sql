@@ -1,0 +1,77 @@
+CREATE TABLE `Addresses`
+(
+	`id` INTEGER NOT NULL,
+	`stateId` INTEGER DEFAULT 0,
+	`label` TEXT NOT NULL,
+	PRIMARY KEY (`id`)
+);
+
+CREATE TABLE `Categories`
+(
+	`id` INTEGER NOT NULL,
+	`name` TEXT NOT NULL,
+	`parentId` INTEGER,
+	PRIMARY KEY (`id`),
+	CONSTRAINT `FK_Categories_0_0` FOREIGN KEY(`parentId`) REFERENCES `Categories`(`id`) ON DELETE SET NULL ON UPDATE CASCADE
+);
+
+CREATE TABLE `Contacts`
+(
+	`id` INTEGER NOT NULL,
+	`addressId` INTEGER,
+	`label` TEXT NOT NULL,
+	PRIMARY KEY (`id`),
+	CONSTRAINT `FK_Contacts_0_0` FOREIGN KEY(`addressId`) REFERENCES `Addresses`(`id`) ON DELETE CASCADE ON UPDATE CASCADE
+);
+
+CREATE TABLE `Makers`
+(
+	`id` INTEGER NOT NULL,
+	`name` TEXT NOT NULL,
+	PRIMARY KEY (`id`)
+);
+
+CREATE TABLE `Sections`
+(
+	`id` INTEGER NOT NULL,
+	`categoryId` INTEGER,
+	`makerId` INTEGER,
+	`label` TEXT,
+	PRIMARY KEY (`id`),
+	CONSTRAINT `FK_Sections_1_0` FOREIGN KEY(`categoryId`) REFERENCES `Categories`(`id`) ON DELETE SET NULL ON UPDATE CASCADE,
+	CONSTRAINT `FK_Sections_0_0` FOREIGN KEY(`makerId`) REFERENCES `Makers`(`id`) ON DELETE SET NULL ON UPDATE CASCADE
+);
+
+CREATE TABLE `Series`
+(
+	`id` INTEGER NOT NULL,
+	`makerId` INTEGER,
+	`label` TEXT NOT NULL,
+	PRIMARY KEY (`id`),
+	CONSTRAINT `FK_Series_0_0` FOREIGN KEY(`makerId`) REFERENCES `Makers`(`id`) ON DELETE SET NULL ON UPDATE CASCADE
+);
+
+CREATE TABLE `Products`
+(
+	`id` INTEGER NOT NULL,
+	`makerId` INTEGER,
+	`sectionId` INTEGER,
+	`seriesId` INTEGER,
+	`label` TEXT,
+	PRIMARY KEY (`id`),
+	CONSTRAINT `FK_Products_2_0` FOREIGN KEY(`makerId`) REFERENCES `Makers`(`id`) ON DELETE SET NULL ON UPDATE CASCADE,
+	CONSTRAINT `FK_Products_1_0` FOREIGN KEY(`sectionId`) REFERENCES `Sections`(`id`) ON DELETE SET NULL ON UPDATE CASCADE,
+	CONSTRAINT `FK_Products_0_0` FOREIGN KEY(`seriesId`) REFERENCES `Series`(`id`) ON DELETE SET NULL ON UPDATE CASCADE
+);
+
+CREATE TABLE `Orders`
+(
+	`id` INTEGER NOT NULL,
+	`productId` INTEGER,
+	`price` DECIMAL NOT NULL,
+	`orderDate` TEXT NOT NULL,
+	`isShipped` INTEGER DEFAULT 0,
+	`photo` BLOB,
+	PRIMARY KEY (`id`),
+	CONSTRAINT `FK_Orders_0_0` FOREIGN KEY(`productId`) REFERENCES `Products`(`id`) ON DELETE SET NULL ON UPDATE CASCADE
+);

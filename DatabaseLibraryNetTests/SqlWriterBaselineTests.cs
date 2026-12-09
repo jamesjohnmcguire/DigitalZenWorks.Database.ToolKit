@@ -34,6 +34,20 @@ internal sealed class SqlWriterBaselineTests : BaseTestsSupport
 		Assert.That(actual, Is.EqualTo(expected));
 	}
 
+	/// <summary>
+	/// The MySQL writer's output matches the MySQL baseline.
+	/// </summary>
+	[Test]
+	public void MySqlWriterMatchesMySqlBaseline()
+	{
+		SqlWriter writer = new SqlWriterMySql();
+
+		string actual = GetCreateStatements(writer);
+		string expected = ReadBaseline("Products.MySql.Test.sql");
+
+		Assert.That(actual, Is.EqualTo(expected));
+	}
+
 	private static string ReadBaseline(string fileName)
 	{
 		string resource =
