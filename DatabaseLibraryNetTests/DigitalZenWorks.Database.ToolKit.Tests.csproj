@@ -48,6 +48,7 @@
 		<AdditionalFiles Include="../stylecop.json" />
 		<EmbeddedResource Include="Products.Test.accdb" />
 		<EmbeddedResource Include="Products.Access.Test.sql" />
+		<EmbeddedResource Include="Products.Ansi.Test.sql" />
 		<EmbeddedResource Include="Products.Sqlite.Test.sql" />
 	</ItemGroup>
 

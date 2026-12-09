@@ -4,45 +4,44 @@ Scope: switch MySQL support to MySqlConnector, and give overlapping library clas
 
 ### SQL baselines
 
-1. Add `Products.Ansi.Test.sql`, capturing the current base `SqlWriter` output for the Products fixture as a characterization baseline, not a target. Compare it in the portable test suite so CI runs it, and add a `*.Ansi.Test.sql text eol=lf` entry to `.gitattributes`.
-2. Add `Products.MySql.Test.sql`, capturing current `SqlWriterMySql` output, since MySQL is the main consumer path.
+1. Add `Products.MySql.Test.sql`, capturing current `SqlWriterMySql` output, since MySQL is the main consumer path.
 
 ### MySqlConnector
 
-3. Pin current MySQL text escaping before the switch: backticks, NUL, `\x1A`, and the Unicode quote and backslash look-alikes that `MySql.Data` escapes.
-4. Replace `MySql.Data` with `MySqlConnector` (package and the `using` directives in `DataStorage`, `DatabaseConnection` and `SqlWriterMySql`), with a change log notice. Review any escaping differences from item 3 before accepting them.
-5. Document that MySqlConnector rejects commands not attached to the active transaction, which affects `DatabaseConnection` overloads without a transaction argument. Consider a `Query<T>` overload that takes a transaction.
-6. MySQL `GetLastInsertId` uses `LAST_INSERT_ID()` instead of returning -1. Depends on the live MySQL test decision below.
+2. Pin current MySQL text escaping before the switch: backticks, NUL, `\x1A`, and the Unicode quote and backslash look-alikes that `MySql.Data` escapes.
+3. Replace `MySql.Data` with `MySqlConnector` (package and the `using` directives in `DataStorage`, `DatabaseConnection` and `SqlWriterMySql`), with a change log notice. Review any escaping differences from item 3 before accepting them.
+4. Document that MySqlConnector rejects commands not attached to the active transaction, which affects `DatabaseConnection` overloads without a transaction argument. Consider a `Query<T>` overload that takes a transaction.
+5. MySQL `GetLastInsertId` uses `LAST_INSERT_ID()` instead of returning -1. Depends on the live MySQL test decision below.
 
 ### Provider plumbing
 
-7. Remove the unused `mySqlConnection` and `sqliteConnection` fields from `DataStorage`.
-8. Share one internal provider lookup (`DbProviderFactory` per `DatabaseType`) between `DataStorage.GetConnectionObject` and `DatabaseConnection.GetConnection`. Preserve each caller's opening behavior, unsupported-provider behavior, and the virtual `GetConnectionObject` hook used by OLE DB.
-9. Create `DataStorage.Command` and `DataAdapter` from the same lookup.
-10. Add an OleDb case to `DataStorage.GetConnectionString` that uses `OleDbHelper.BuildConnectionString`, fixing `OleDbHelper.ExportToCsv`.
-11. Reuse `DataStorage.GetConnectionString` in the SQLite file constructor of `DataObjectsBase`. Preserve the existing path resolution, connection string, and accepted providers.
-12. Add a read-only `IsTransactionActive` property to `DataStorage`, so callers can join an active transaction the way `Insert` does instead of starting a nested one, which now throws.
+6. Remove the unused `mySqlConnection` and `sqliteConnection` fields from `DataStorage`.
+7. Share one internal provider lookup (`DbProviderFactory` per `DatabaseType`) between `DataStorage.GetConnectionObject` and `DatabaseConnection.GetConnection`. Preserve each caller's opening behavior, unsupported-provider behavior, and the virtual `GetConnectionObject` hook used by OLE DB.
+8. Create `DataStorage.Command` and `DataAdapter` from the same lookup.
+9. Add an OleDb case to `DataStorage.GetConnectionString` that uses `OleDbHelper.BuildConnectionString`, fixing `OleDbHelper.ExportToCsv`.
+10. Reuse `DataStorage.GetConnectionString` in the SQLite file constructor of `DataObjectsBase`. Preserve the existing path resolution, connection string, and accepted providers.
+11. Add a read-only `IsTransactionActive` property to `DataStorage`, so callers can join an active transaction the way `Insert` does instead of starting a nested one, which now throws.
 
 ### Schema responsibilities
 
-13. Document the split: `DataDefinition` owns file-level load, export, import and ordering; `DataStoreStructure` reads provider metadata; `TableSet` holds ordering internals.
-14. Point internal callers at the canonical methods (for example, `DataDefinitionOleDb` calls `DataStoreStructure.OrderTables`).
-15. Mark the duplicate `OrderTables` and `GetOrderedDependencies` forwarders on `DataStoreStructure` `[Obsolete]`.
-16. Move SQL script splitting (`GetSqlQueryStatements`) to an internal class that both public entry points forward to, ahead of fixing semicolons inside quotes.
-17. Extract the shared load, order and write pipeline used by both `ExportSchema` implementations, without changing output.
-18. Switch `DataDefinition.ExportSchema` to `SqlWriterSqlite` for SQLite sources and reconcile differences against `Products.Sqlite.Test.sql`.
-19. `DataDefinition.GetSchema` and `ExportSchema` reject Access files with a clear error (so `ExportSchema` returns `false`) instead of a `NullReferenceException`. Access stays with `DataDefinitionOleDb`.
-20. `ExecuteNonQueries` and `ImportSchema` return `false` when statements fail.
+12. Document the split: `DataDefinition` owns file-level load, export, import and ordering; `DataStoreStructure` reads provider metadata; `TableSet` holds ordering internals.
+13. Point internal callers at the canonical methods (for example, `DataDefinitionOleDb` calls `DataStoreStructure.OrderTables`).
+14. Mark the duplicate `OrderTables` and `GetOrderedDependencies` forwarders on `DataStoreStructure` `[Obsolete]`.
+15. Move SQL script splitting (`GetSqlQueryStatements`) to an internal class that both public entry points forward to, ahead of fixing semicolons inside quotes.
+16. Extract the shared load, order and write pipeline used by both `ExportSchema` implementations, without changing output.
+17. Switch `DataDefinition.ExportSchema` to `SqlWriterSqlite` for SQLite sources and reconcile differences against `Products.Sqlite.Test.sql`.
+18. `DataDefinition.GetSchema` and `ExportSchema` reject Access files with a clear error (so `ExportSchema` returns `false`) instead of a `NullReferenceException`. Access stays with `DataDefinitionOleDb`.
+19. `ExecuteNonQueries` and `ImportSchema` return `false` when statements fail.
 
 ### SQL writers
 
-21. Map the ColumnType values that currently produce no type in the base and MySQL writers (MediumText, TinyText, MediumInt, LongBlob, MediumBlob, Enum, Set, Year, Xml, UniqueIdentifier, DateTime2, DateTimeOffset, SmallDateTime, NText, Image, Hyperlink, LookupWizard). The `Products.MySql.Test.sql` diff shows each change.
-22. Emit `GENERATED BY DEFAULT AS IDENTITY` for generated keys in the base writer, keeping keys table-level and ordinary keys ungenerated. Update `Products.Ansi.Test.sql` so the diff shows the change.
-23. Address the remaining known deviations in the [SQL generation conventions](../Documentation/SqlGenerationConventions.md), such as column-level `UNIQUE`, as separate commits.
+20. Map the ColumnType values that currently produce no type in the base and MySQL writers (MediumText, TinyText, MediumInt, LongBlob, MediumBlob, Enum, Set, Year, Xml, UniqueIdentifier, DateTime2, DateTimeOffset, SmallDateTime, NText, Image, Hyperlink, LookupWizard). The `Products.MySql.Test.sql` diff shows each change.
+21. Emit `GENERATED BY DEFAULT AS IDENTITY` for generated keys in the base writer, keeping keys table-level and ordinary keys ungenerated. Update `Products.Ansi.Test.sql` so the diff shows the change.
+22. Address the remaining known deviations in the [SQL generation conventions](../Documentation/SqlGenerationConventions.md), such as column-level `UNIQUE`, as separate commits.
 
 ### Release
 
-24. Bump `Version` and `FileVersion` to 1.5.0 and update the README change log.
+23. Bump `Version` and `FileVersion` to 1.5.0 and update the README change log.
 
 ### To decide
 
@@ -51,6 +50,7 @@ Scope: switch MySQL support to MySqlConnector, and give overlapping library clas
 Done:
 
 - Raise `PackageValidationBaselineVersion` to 1.4.1, now that 1.4.1 is published.
+- Add `Products.Ansi.Test.sql`, a baseline of the base `SqlWriter` output for the Products fixture, compared in the portable suite by `SqlWriterBaselineTests`.
 
 ## Bug findings (December 2026 review)
 
