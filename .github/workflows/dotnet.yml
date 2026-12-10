@@ -60,8 +60,58 @@ jobs:
           dotnet test DatabaseLibraryNet.slnx -c Debug --no-build --no-restore
           --verbosity normal
 
+  portable-linux:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    services:
+      mysql:
+        image: mysql:8.4
+        env:
+          MYSQL_ROOT_PASSWORD: toolkit
+          MYSQL_DATABASE: toolkit_test
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd "mysqladmin ping -h 127.0.0.1 -ptoolkit"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 30
+
+    env:
+      # Throwaway credentials for the service container above.
+      DZW_TEST_MYSQL: >-
+        Server=127.0.0.1;Port=3306;Database=toolkit_test;Uid=root;Pwd=toolkit
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v7
+
+      - name: Set up .NET 11
+        uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: '11.0.x'
+
+      - name: Restore dependencies
+        run: >-
+          dotnet restore
+          DatabaseLibraryNetTests/DigitalZenWorks.Database.ToolKit.Tests.csproj
+          -p:Configuration=Debug
+
+      - name: Build
+        run: >-
+          dotnet build
+          DatabaseLibraryNetTests/DigitalZenWorks.Database.ToolKit.Tests.csproj
+          -c Debug --no-restore -p:GeneratePackageOnBuild=false
+
+      - name: Test portable suite with live MySQL
+        run: >-
+          dotnet test
+          DatabaseLibraryNetTests/DigitalZenWorks.Database.ToolKit.Tests.csproj
+          -c Debug --no-build --no-restore --verbosity normal
+
   publish:
-    needs: build
+    needs: [build, portable-linux]
     if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && inputs.publish
     runs-on: ubuntu-latest
     timeout-minutes: 15
