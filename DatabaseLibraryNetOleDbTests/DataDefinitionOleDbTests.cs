@@ -4,7 +4,7 @@
 // </copyright>
 //////////////////////////////////////////////////////////////////////////////
 
-namespace DigitalZenWorks.Database.ToolKit.Tests;
+namespace DigitalZenWorks.Database.ToolKit.OleDb.Tests;
 
 using NUnit.Framework;
 

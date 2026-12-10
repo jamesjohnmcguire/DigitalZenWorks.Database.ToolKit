@@ -35,7 +35,6 @@
 			<PrivateAssets>all</PrivateAssets>
 			<IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
 		</PackageReference>
-		<PackageReference Include="System.Data.OleDb" Version="11.0.0" />
 		<PackageReference Include="System.Data.SQLite.Core" Version="1.0.119" />
 	</ItemGroup>
 
@@ -46,8 +45,6 @@
 	<ItemGroup>
 		<None Include="../DatabaseLibraryNet.snk" />
 		<AdditionalFiles Include="../stylecop.json" />
-		<EmbeddedResource Include="Products.Test.accdb" />
-		<EmbeddedResource Include="Products.Access.Test.sql" />
 		<EmbeddedResource Include="Products.Ansi.Test.sql" />
 		<EmbeddedResource Include="Products.MySql.Test.sql" />
 		<EmbeddedResource Include="Products.Sqlite.Test.sql" />

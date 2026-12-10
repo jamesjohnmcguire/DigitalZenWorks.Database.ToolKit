@@ -6,51 +6,52 @@ Every public operation must be usable inside a transaction, unless there is a sp
 
 ### MySqlConnector
 
-1. MySQL `GetLastInsertId` uses `LAST_INSERT_ID()` instead of returning -1. Depends on the live MySQL test decision below.
+Live MySQL tests run in the portable test project, tagged with a MySQL category and gated on a connection-string environment variable: skipped when it is unset, run against any MySQL or MariaDB server when it is set. CI runs them in a Linux job with a `mysql:8.4` service container, alongside the Windows/ACE job.
+
+1. Add the MySQL test fixture (category, environment variable, skip when unset) with a first live test that executes `SqlWriterMySql` text literals, including the look-alike characters, and reads them back.
+2. Add a Linux CI job that runs the portable test project with a `mysql:8.4` service container.
+3. MySQL `GetLastInsertId` uses `LAST_INSERT_ID()` instead of returning -1, with a live test.
+4. Live test that `DatabaseConnection` and `DataStorage` commands inside a transaction are attached to it on MySQL.
 
 ### Provider plumbing
 
-2. Remove the unused `mySqlConnection` and `sqliteConnection` fields from `DataStorage`.
-3. Share one internal provider lookup (`DbProviderFactory` per `DatabaseType`) between `DataStorage.GetConnectionObject` and `DatabaseConnection.GetConnection`. Preserve each caller's opening behavior, unsupported-provider behavior, and the virtual `GetConnectionObject` hook used by OLE DB.
-4. Create `DataStorage.Command` and `DataAdapter` from the same lookup.
-5. Add an OleDb case to `DataStorage.GetConnectionString` that uses `OleDbHelper.BuildConnectionString`, fixing `OleDbHelper.ExportToCsv`.
-6. Reuse `DataStorage.GetConnectionString` in the SQLite file constructor of `DataObjectsBase`. Preserve the existing path resolution, connection string, and accepted providers.
-7. Add a read-only `IsTransactionActive` property to `DataStorage`, so callers can join an active transaction the way `Insert` does instead of starting a nested one, which now throws.
+5. Remove the unused `mySqlConnection` and `sqliteConnection` fields from `DataStorage`.
+6. Share one internal provider lookup (`DbProviderFactory` per `DatabaseType`, extensible so the OLE DB classes register their own provider) between `DataStorage.GetConnectionObject` and `DatabaseConnection.GetConnection`. Preserve each caller's opening behavior, unsupported-provider behavior, and the virtual `GetConnectionObject` hook used by OLE DB.
+7. Create `DataStorage.Command` and `DataAdapter` from the same lookup.
+8. Fix `OleDbHelper.ExportToCsv`, which fails because `DataStorage.GetConnectionString` has no OleDb case. Fix it in `OleDbHelper` or `DataStorageOleDb`, not by adding an OLE DB reference to `DataStorage`, so the 2.0 package split stays a file move.
+9. Reuse `DataStorage.GetConnectionString` in the SQLite file constructor of `DataObjectsBase`. Preserve the existing path resolution, connection string, and accepted providers.
+10. Add a read-only `IsTransactionActive` property to `DataStorage`, so callers can join an active transaction the way `Insert` does instead of starting a nested one, which now throws.
 
 ### Schema responsibilities
 
-8. Document the split: `DataDefinition` owns file-level load, export, import and ordering; `DataStoreStructure` reads provider metadata; `TableSet` holds ordering internals.
-9. Point internal callers at the canonical methods (for example, `DataDefinitionOleDb` calls `DataStoreStructure.OrderTables`).
-10. Mark the duplicate `OrderTables` and `GetOrderedDependencies` forwarders on `DataStoreStructure` `[Obsolete]`.
-11. Move SQL script splitting (`GetSqlQueryStatements`) to an internal class that both public entry points forward to, ahead of fixing semicolons inside quotes.
-12. Extract the shared load, order and write pipeline used by both `ExportSchema` implementations, without changing output.
-13. SQLite schema reader: mark a sole `INTEGER PRIMARY KEY` column (a rowid alias, with or without `AUTOINCREMENT`) as a generated key, so writers keep its generation (conventions principle 5). Must precede the `ExportSchema` switch below; otherwise the Products fixture keys lose generation.
-14. Switch `DataDefinition.ExportSchema` to `SqlWriterSqlite` for SQLite sources and reconcile differences against `Products.Sqlite.Test.sql`.
-15. `DataDefinition.GetSchema` and `ExportSchema` reject Access files with a clear error (so `ExportSchema` returns `false`) instead of a `NullReferenceException`. Access stays with `DataDefinitionOleDb`.
-16. `ExecuteNonQueries` and `ImportSchema` return `false` when statements fail.
+11. Document the split: `DataDefinition` owns file-level load, export, import and ordering; `DataStoreStructure` reads provider metadata; `TableSet` holds ordering internals.
+12. Point internal callers at the canonical methods (for example, `DataDefinitionOleDb` calls `DataStoreStructure.OrderTables`).
+13. Mark the duplicate `OrderTables` and `GetOrderedDependencies` forwarders on `DataStoreStructure` `[Obsolete]`.
+14. Move SQL script splitting (`GetSqlQueryStatements`) to an internal class that both public entry points forward to, ahead of fixing semicolons inside quotes.
+15. Extract the shared load, order and write pipeline used by both `ExportSchema` implementations, without changing output.
+16. SQLite schema reader: mark a sole `INTEGER PRIMARY KEY` column (a rowid alias, with or without `AUTOINCREMENT`) as a generated key, so writers keep its generation (conventions principle 5). Must precede the `ExportSchema` switch below; otherwise the Products fixture keys lose generation.
+17. Switch `DataDefinition.ExportSchema` to `SqlWriterSqlite` for SQLite sources and reconcile differences against `Products.Sqlite.Test.sql`.
+18. `DataDefinition.GetSchema` and `ExportSchema` reject Access files with a clear error (so `ExportSchema` returns `false`) instead of a `NullReferenceException`. Access stays with `DataDefinitionOleDb`.
+19. `ExecuteNonQueries` and `ImportSchema` return `false` when statements fail.
 
 ### SQL writers
 
-17. Map the ColumnType values that currently produce no type in the base and MySQL writers (MediumText, TinyText, MediumInt, LongBlob, MediumBlob, Enum, Set, Year, Xml, UniqueIdentifier, DateTime2, DateTimeOffset, SmallDateTime, NText, Image, Hyperlink, LookupWizard). The `Products.MySql.Test.sql` diff shows each change.
-18. SqlWriterSqlite: throw `NotSupportedException` for an AutoNumber column inside a composite key, and for a non-primary `Identity` column, instead of silently dropping generation (conventions principle 5).
-19. Emit `GENERATED BY DEFAULT AS IDENTITY` for generated keys in the base writer, keeping keys table-level and ordinary keys ungenerated. Update `Products.Ansi.Test.sql` so the diff shows the change.
-20. Address the remaining known deviations in the [SQL generation conventions](../Documentation/SqlGenerationConventions.md), such as column-level `UNIQUE`, as separate commits.
+20. Map the ColumnType values that currently produce no type in the base and MySQL writers (MediumText, TinyText, MediumInt, LongBlob, MediumBlob, Enum, Set, Year, Xml, UniqueIdentifier, DateTime2, DateTimeOffset, SmallDateTime, NText, Image, Hyperlink, LookupWizard). The `Products.MySql.Test.sql` diff shows each change.
+21. SqlWriterSqlite: throw `NotSupportedException` for an AutoNumber column inside a composite key, and for a non-primary `Identity` column, instead of silently dropping generation (conventions principle 5).
+22. Emit `GENERATED BY DEFAULT AS IDENTITY` for generated keys in the base writer, keeping keys table-level and ordinary keys ungenerated. Update `Products.Ansi.Test.sql` so the diff shows the change.
+23. Address the remaining known deviations in the [SQL generation conventions](../Documentation/SqlGenerationConventions.md), such as column-level `UNIQUE`, as separate commits.
 
 ### Stricter checks
 
 Prefer stricter database checks unless there is a very good reason not to. Behavior changes are acceptable when documented in the change log.
 
-21. Enable SQLite foreign-key enforcement (`Foreign Keys=True`) in the connection strings the library builds, since SQLite leaves it off by default.
-22. Set MySQL strict SQL mode (`STRICT_TRANS_TABLES`) for library sessions, or document it as a requirement, so omitted values for NOT NULL columns are rejected.
-23. Decide whether `SqlWriterSqlite` emits `STRICT` tables (SQLite 3.37 or later; see Backlog).
+24. Enable SQLite foreign-key enforcement (`Foreign Keys=True`) in the connection strings the library builds, since SQLite leaves it off by default.
+25. Set MySQL strict SQL mode (`STRICT_TRANS_TABLES`) for library sessions, or document it as a requirement, so omitted values for NOT NULL columns are rejected.
+26. Decide whether `SqlWriterSqlite` emits `STRICT` tables (SQLite 3.37 or later; see Backlog).
 
 ### Release
 
-24. Bump `Version` and `FileVersion` to 1.5.0 and update the README change log.
-
-### To decide
-
-- Live MySQL integration tests: how to run them in CI (for example, a MySQL service container on a Linux job) alongside the existing Windows/ACE job.
+27. Bump `Version` and `FileVersion` to 1.5.0 and update the README change log.
 
 Done:
 
@@ -61,6 +62,7 @@ Done:
 - Replace `MySql.Data` with `MySqlConnector` 3.0.0. MySqlConnector escapes only `'`, `"` and `\`, so `SqlWriterMySql` now escapes the published character set itself.
 - Document on `DatabaseConnection` that MySQL (MySqlConnector) and SQL Server reject commands not attached to the active transaction; SQLite does not enforce this.
 - Add the `DatabaseConnection` transaction overloads `Query<T>(statement, parameter, transaction)` and `QuerySingleOrDefault<T>(statement, parameter, transaction)`. `DataStorage` already attaches its active transaction to every command it builds.
+- Split the tests: the portable project (`DatabaseLibraryNetTests`) no longer uses Windows-only classes, and the Access/ACE tests moved to `DatabaseLibraryNetOleDbTests` (`DigitalZenWorks.Database.ToolKit.OleDb.Tests`), which links `BaseTestsSupport.cs`. The Windows CI job still runs both through the solution.
 
 ## Bug findings (December 2026 review)
 
@@ -96,7 +98,8 @@ Done:
 
 - Bind the name parameter in `GetByName`. Cover an apostrophe and preserve virtual dispatch from `GetIdByName`.
 - Add missing parameterized reader, scalar, and query overloads on concrete classes, one operation at a time. Check existing call resolution and result behavior.
-- Run portable tests independently of Windows/ACE integration tests. Verify the portable suite on Linux and the Access suite on Windows before the 2.0 package split.
+- Verify the portable test project on Linux (the MySQL CI job will do this) and the OleDb test project on Windows before the 2.0 package split.
+- `Products.Test.accdb` is embedded in the OleDb test project but no test reads it. Use it or remove it.
 
 ## Review findings
 
@@ -125,7 +128,8 @@ Done:
 - Review provider constraint testing, including the MsAccess constraint fixture and `GetConstraintsByProvider` behavior.
 - Review exported-SQL assertions for meaningful schema equivalence rather than whitespace or constraint-order differences. Check Access export line endings and the Orders fixture in the generated Access SQL.
 - Review `ColumnType.NText` mapping and whether `SqlWriter` needs a `DatabaseType` setting.
-- For 2.0, move Windows-dependent Access operations and `Template.accdb` to the `.OleDb` project, then migrate MsAccessJetAceTool to the package and verify it on Windows with ACE.
+- For 2.0, move Windows-dependent Access operations and `Template.accdb` to a `DigitalZenWorks.Database.ToolKit.OleDb` package that depends on the main one, then migrate MsAccessJetAceTool to the package and verify it on Windows with ACE. Move the classes that need the provider or ACE (`DataStorageOleDb`, `DataObjectOleDb`, `DataDefinitionOleDb`, `OleDbHelper`, `OleDbSchema`); keep the portable ones (`SqlWriterOleDb`, `DatabaseType.OleDb`, Access file detection) in the main package. The main package then drops its `System.Data.OleDb` dependency. Moving public types breaks callers and cannot be type-forwarded, because the new assembly depends on the main one, so this waits for 2.0.
+- For 2.0, remove `DatabaseConnection` in favor of `DataStorage`, moving its useful parts into `DataStorage`, including Dapper-based typed queries. Decide whether the new methods go on `IDataStorage`, since adding interface members breaks implementers.
 - Review SQLite strict-table support and the naming of `OleDbSchema` separately.
 - Review `ImportSchemaMdb` and whether to deprecate `DataDefinition.GetOrderedDependencies` in a future API revision.
 - Define multi-row `GetBy` behavior and foreign-key handling when an input value is zero versus SQL NULL.

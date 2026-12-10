@@ -4,7 +4,7 @@
 // </copyright>
 //////////////////////////////////////////////////////////////////////////////
 
-namespace DigitalZenWorks.Database.ToolKit.Tests;
+namespace DigitalZenWorks.Database.ToolKit.OleDb.Tests;
 
 using System;
 using System.Collections.Generic;
@@ -13,6 +13,7 @@ using System.Data;
 using System.IO;
 using System.Linq;
 using System.Runtime.Versioning;
+using DigitalZenWorks.Database.ToolKit.Tests;
 using NUnit.Framework;
 
 /// <summary>
@@ -408,7 +409,8 @@ internal sealed class OleDbTests : BaseTestsSupport
 	/// may be empty or invalid.</returns>
 	protected override string GetTestSqlFile()
 	{
-		const string resource = "DigitalZenWorks.Database.ToolKit.Tests." +
+		const string resource =
+			"DigitalZenWorks.Database.ToolKit.OleDb.Tests." +
 			"Products.Access.Test.sql";
 
 		string filePath = GetEmbeddedResourceFile(resource, "sql");
