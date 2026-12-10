@@ -57,6 +57,11 @@ public class DatabaseConnection : IDisposable
 	/// Opens the connection if needed and begins a transaction.
 	/// </summary>
 	/// <returns>The transaction object, owned by the caller.</returns>
+	/// <remarks>While the transaction is active, pass it to every command
+	/// on this connection. MySQL (MySqlConnector) and SQL Server throw
+	/// <see cref="InvalidOperationException"/> for a command that is not
+	/// attached to the active transaction, so use the overloads that take a
+	/// transaction argument. SQLite does not enforce this.</remarks>
 	public IDbTransaction BeginTransaction()
 	{
 		IDbConnection databaseConnection = connection!;
@@ -85,6 +90,10 @@ public class DatabaseConnection : IDisposable
 	/// <param name="statement">Trusted SQL command text.</param>
 	/// <param name="item">The parameter object holding data values.</param>
 	/// <returns>A result indicator.</returns>
+	/// <remarks>This overload runs outside any transaction. While a
+	/// transaction from <see cref="BeginTransaction"/> is active, MySQL and
+	/// SQL Server reject it with <see cref="InvalidOperationException"/>;
+	/// use an overload that takes the transaction.</remarks>
 	public int Execute(string statement, object? item)
 	{
 		int result = connection!.Execute(statement, item);
@@ -114,7 +123,10 @@ public class DatabaseConnection : IDisposable
 	/// Query SQL statment.
 	/// </summary>
 	/// <remarks>This overload has no parameter argument. Do not embed
-	/// external values in the statement.</remarks>
+	/// external values in the statement. It also runs outside any
+	/// transaction. While a transaction from <see cref="BeginTransaction"/>
+	/// is active, MySQL and SQL Server reject it with
+	/// <see cref="InvalidOperationException"/>.</remarks>
 	/// <typeparam name="T">The type of object to enumerate.</typeparam>
 	/// <param name="statement">Trusted SQL command text.</param>
 	/// <returns>A list of items.</returns>
@@ -134,6 +146,10 @@ public class DatabaseConnection : IDisposable
 	/// <param name="parameter">The parameter object holding data values.
 	/// </param>
 	/// <returns>A list of items.</returns>
+	/// <remarks>This overload runs outside any transaction. While a
+	/// transaction from <see cref="BeginTransaction"/> is active, MySQL and
+	/// SQL Server reject it with <see cref="InvalidOperationException"/>;
+	/// use an overload that takes the transaction.</remarks>
 	public T? QuerySingleOrDefault<T>(
 		string statement,
 		object? parameter)

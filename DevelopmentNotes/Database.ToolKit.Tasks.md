@@ -4,7 +4,7 @@ Scope: switch MySQL support to MySqlConnector, and give overlapping library clas
 
 ### MySqlConnector
 
-1. Document that MySqlConnector rejects commands not attached to the active transaction, which affects `DatabaseConnection` overloads without a transaction argument. Consider a `Query<T>` overload that takes a transaction.
+1. Add `DatabaseConnection` overloads that take a transaction: `Query<T>(statement, parameter, transaction)` and `QuerySingleOrDefault<T>(statement, parameter, transaction)`. Today only `Execute` and `QuerySingle` can run inside a transaction on MySQL or SQL Server.
 2. MySQL `GetLastInsertId` uses `LAST_INSERT_ID()` instead of returning -1. Depends on the live MySQL test decision below.
 
 ### Provider plumbing
@@ -58,6 +58,7 @@ Done:
 - Add `Products.MySql.Test.sql`, a baseline of the `SqlWriterMySql` output for the same fixture.
 - Pin the `MySql.Data` text escaping: a backslash before the backtick and 25 Unicode quote and backslash look-alikes; NUL, `\x1A`, other control characters, `%` and `_` unchanged.
 - Replace `MySql.Data` with `MySqlConnector` 3.0.0. MySqlConnector escapes only `'`, `"` and `\`, so `SqlWriterMySql` now escapes the published character set itself.
+- Document on `DatabaseConnection` that MySQL (MySqlConnector) and SQL Server reject commands not attached to the active transaction; SQLite does not enforce this.
 
 ## Bug findings (December 2026 review)
 
