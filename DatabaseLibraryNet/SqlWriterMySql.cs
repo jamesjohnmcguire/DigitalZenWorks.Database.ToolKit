@@ -10,7 +10,7 @@ namespace DigitalZenWorks.Database.ToolKit;
 
 using System;
 using System.Collections.Generic;
-using MySql.Data.MySqlClient;
+using System.Text;
 
 /// <summary>
 /// SQL writer with MySQL schema, text literal, and identifier formatting.
@@ -21,6 +21,15 @@ using MySql.Data.MySqlClient;
 /// </remarks>
 public class SqlWriterMySql : SqlWriter
 {
+	// The quote, backslash and backtick characters, plus Unicode characters
+	// that some character set conversions turn into a quote or backslash.
+	// This matches the set escaped by MySql.Data, which 1.4 and earlier used.
+	private static readonly HashSet<char> EscapedCharacters = new(
+		"'\"\\`" +
+		"¥´Šʹʺʻʼˈˊ" +
+		"ˋ˙̀́‘’‚′‵" +
+		"₩∖❛❜﹨＇＼");
+
 	/// <inheritdoc />
 	internal override bool UseInlineIntegerPrimaryKey => false;
 
@@ -106,8 +115,7 @@ public class SqlWriterMySql : SqlWriter
 
 		if (value != null)
 		{
-			escapedValue = MySqlHelper.EscapeString(value);
-			escapedValue = "'" + escapedValue + "'";
+			escapedValue = "'" + EscapeText(value) + "'";
 		}
 
 		return escapedValue;
@@ -161,5 +169,24 @@ public class SqlWriterMySql : SqlWriter
 	protected override string GetIdentityKeywordText(Column column)
 	{
 		return " AUTO_INCREMENT";
+	}
+
+	private static string EscapeText(string value)
+	{
+		StringBuilder builder = new(value.Length);
+
+		foreach (char character in value)
+		{
+			if (EscapedCharacters.Contains(character))
+			{
+				builder.Append('\\');
+			}
+
+			builder.Append(character);
+		}
+
+		string escaped = builder.ToString();
+
+		return escaped;
 	}
 }

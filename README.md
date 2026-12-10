@@ -25,9 +25,11 @@ string literal = writer.GetTextLiteral("O'Brien");
 ```
 
 The base writer doubles apostrophes using standard SQL quoting.
-`SqlWriterMySql` delegates escaping to the existing MySql.Data provider.
-Its text literals require MySQL backslash escaping to be enabled
-(`NO_BACKSLASH_ESCAPES` must be absent from the target session's SQL mode).
+`SqlWriterMySql` puts a backslash before quotes, backslashes, backticks,
+and Unicode characters that some character set conversions turn into a
+quote or backslash. Its text literals require MySQL backslash escaping to
+be enabled (`NO_BACKSLASH_ESCAPES` must be absent from the target session's
+SQL mode).
 Other inherited operations retain the base writer's behavior.
 
 Both writers return unquoted `NULL` for a null reference, `''` for empty
@@ -194,6 +196,14 @@ to the default Access export. Consumers treating obsolete warnings as errors
 will need to migrate or suppress the intentional warnings.
 
 ## Change Log
+
+### 1.5.0 (in development)
+
+- MySQL support now uses the MySqlConnector provider instead of MySql.Data.
+  Applications that use MySQL through this library get MySqlConnector as a
+  dependency. Review MySqlConnector's connection string options and its
+  stricter checks, for example a command must be attached to the active
+  transaction. `SqlWriterMySql` text literals are unchanged.
 
 ### 1.4.1
 

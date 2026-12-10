@@ -18,7 +18,7 @@ using System.Reflection;
 using DigitalZenWorks.Common.Utilities;
 using global::Common.Logging;
 using Microsoft.Data.SqlClient;
-using MySql.Data.MySqlClient;
+using MySqlConnector;
 
 /// Class <c>DataStorage.</c>
 /// <summary>

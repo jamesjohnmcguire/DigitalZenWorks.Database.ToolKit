@@ -14,7 +14,7 @@ using System.Data;
 using System.Data.SQLite;
 using Dapper;
 using Microsoft.Data.SqlClient;
-using MySql.Data.MySqlClient;
+using MySqlConnector;
 
 /// <summary>
 /// The database connection class.
