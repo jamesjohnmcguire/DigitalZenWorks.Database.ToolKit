@@ -126,7 +126,8 @@ public class DatabaseConnection : IDisposable
 	/// external values in the statement. It also runs outside any
 	/// transaction. While a transaction from <see cref="BeginTransaction"/>
 	/// is active, MySQL and SQL Server reject it with
-	/// <see cref="InvalidOperationException"/>.</remarks>
+	/// <see cref="InvalidOperationException"/>; use the overload that takes
+	/// the transaction.</remarks>
 	/// <typeparam name="T">The type of object to enumerate.</typeparam>
 	/// <param name="statement">Trusted SQL command text.</param>
 	/// <returns>A list of items.</returns>
@@ -134,6 +135,26 @@ public class DatabaseConnection : IDisposable
 		string statement)
 	{
 		IEnumerable<T> list = connection!.Query<T>(statement);
+
+		return list;
+	}
+
+	/// <summary>
+	/// Query SQL statement inside a transaction.
+	/// </summary>
+	/// <typeparam name="T">The type of object to enumerate.</typeparam>
+	/// <param name="statement">Trusted SQL command text.</param>
+	/// <param name="parameter">The parameter object holding data values.
+	/// </param>
+	/// <param name="transaction">The database transaction.</param>
+	/// <returns>A list of items.</returns>
+	public IEnumerable<T> Query<T>(
+		string statement,
+		object? parameter,
+		IDbTransaction transaction)
+	{
+		IEnumerable<T> list =
+			connection!.Query<T>(statement, parameter, transaction);
 
 		return list;
 	}
@@ -156,6 +177,27 @@ public class DatabaseConnection : IDisposable
 	{
 		T? item =
 			connection!.QuerySingleOrDefault<T>(statement, parameter);
+
+		return item;
+	}
+
+	/// <summary>
+	/// Query for single or default from SQL statement inside a transaction.
+	/// </summary>
+	/// <typeparam name="T">The type of object to return.</typeparam>
+	/// <param name="statement">Trusted SQL command text.</param>
+	/// <param name="parameter">The parameter object holding data values.
+	/// </param>
+	/// <param name="transaction">The database transaction.</param>
+	/// <returns>The item, or the default value when no row matches.
+	/// </returns>
+	public T? QuerySingleOrDefault<T>(
+		string statement,
+		object? parameter,
+		IDbTransaction transaction)
+	{
+		T? item = connection!.QuerySingleOrDefault<T>(
+			statement, parameter, transaction);
 
 		return item;
 	}

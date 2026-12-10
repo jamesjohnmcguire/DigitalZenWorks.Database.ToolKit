@@ -204,6 +204,9 @@ will need to migrate or suppress the intentional warnings.
   dependency. Review MySqlConnector's connection string options and its
   stricter checks, for example a command must be attached to the active
   transaction. `SqlWriterMySql` text literals are unchanged.
+- Add `DatabaseConnection.Query<T>` and `QuerySingleOrDefault<T>` overloads
+  that take a parameter object and a transaction, so every
+  `DatabaseConnection` operation can run inside a transaction.
 
 ### 1.4.1
 

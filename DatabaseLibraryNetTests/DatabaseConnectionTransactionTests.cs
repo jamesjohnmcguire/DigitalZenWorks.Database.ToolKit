@@ -7,6 +7,7 @@
 
 namespace DigitalZenWorks.Database.ToolKit.Tests;
 
+using System.Collections.Generic;
 using System.Data;
 using System.Data.SQLite;
 using System.IO;
@@ -64,6 +65,56 @@ internal sealed class DatabaseConnectionTransactionTests
 				Assert.That(affectedRows, Is.EqualTo(1));
 				Assert.That(rowsBeforeCompletion, Is.Zero);
 				Assert.That(rowsAfterCompletion, Is.EqualTo(expectedRows));
+			}
+		}
+		finally
+		{
+			File.Delete(databasePath);
+		}
+	}
+
+	/// <summary>
+	/// The transaction query overloads bind parameters and read the
+	/// transaction's own uncommitted writes.
+	/// </summary>
+	[Test]
+	public void QueriesInsideTransactionReadUncommittedWrites()
+	{
+		string databasePath = Path.GetTempFileName();
+		try
+		{
+			string connectionString =
+				"Data Source=" + databasePath + ";Pooling=False";
+			using DatabaseConnection database = new(connectionString);
+			database.Execute(
+				"CREATE TABLE Entries (id INTEGER NOT NULL)", null);
+
+			using IDbTransaction transaction = database.BeginTransaction();
+			database.Execute(
+				"INSERT INTO Entries VALUES (@id)", new { id = 7 }, transaction);
+
+			IEnumerable<long> query = database.Query<long>(
+				"SELECT id FROM Entries WHERE id = @id",
+				new { id = 7 },
+				transaction);
+			List<long> rows = [.. query];
+			long found = database.QuerySingleOrDefault<long>(
+				"SELECT id FROM Entries WHERE id = @id",
+				new { id = 7 },
+				transaction);
+			long missing = database.QuerySingleOrDefault<long>(
+				"SELECT id FROM Entries WHERE id = @id",
+				new { id = 8 },
+				transaction);
+
+			transaction.Rollback();
+
+			using (Assert.EnterMultipleScope())
+			{
+				Assert.That(rows, Has.Count.EqualTo(1));
+				Assert.That(rows[0], Is.EqualTo(7L));
+				Assert.That(found, Is.EqualTo(7L));
+				Assert.That(missing, Is.Zero);
 			}
 		}
 		finally
