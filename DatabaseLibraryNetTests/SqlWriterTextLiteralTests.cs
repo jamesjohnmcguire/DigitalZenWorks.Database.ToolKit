@@ -70,6 +70,68 @@ internal sealed class SqlWriterTextLiteralTests
 	}
 
 	/// <summary>
+	/// MySQL formatting puts a backslash before the backtick and before
+	/// Unicode characters that some character sets convert to a quote or a
+	/// backslash.
+	/// </summary>
+	/// <param name="character">The character to escape.</param>
+	[TestCase('`')]
+	[TestCase('¥')]
+	[TestCase('´')]
+	[TestCase('Š')]
+	[TestCase('ʹ')]
+	[TestCase('ʺ')]
+	[TestCase('ʻ')]
+	[TestCase('ʼ')]
+	[TestCase('ˈ')]
+	[TestCase('ˊ')]
+	[TestCase('ˋ')]
+	[TestCase('˙')]
+	[TestCase('̀')]
+	[TestCase('́')]
+	[TestCase('‘')]
+	[TestCase('’')]
+	[TestCase('‚')]
+	[TestCase('′')]
+	[TestCase('‵')]
+	[TestCase('₩')]
+	[TestCase('∖')]
+	[TestCase('❛')]
+	[TestCase('❜')]
+	[TestCase('﹨')]
+	[TestCase('＇')]
+	[TestCase('＼')]
+	public void MySqlTextLiteralEscapesQuoteLookAlikes(char character)
+	{
+		SqlWriter writer = new SqlWriterMySql();
+		string value = "a" + character + "b";
+
+		string result = writer.GetTextLiteral(value);
+
+		Assert.That(result, Is.EqualTo("'a\\" + character + "b'"));
+	}
+
+	/// <summary>
+	/// MySQL formatting leaves control characters and LIKE wildcards
+	/// unchanged.
+	/// </summary>
+	/// <param name="character">The character to leave unchanged.</param>
+	[TestCase('\0')]
+	[TestCase('\b')]
+	[TestCase('\u001A')]
+	[TestCase('%')]
+	[TestCase('_')]
+	public void MySqlTextLiteralKeepsControlCharacters(char character)
+	{
+		SqlWriter writer = new SqlWriterMySql();
+		string value = "a" + character + "b";
+
+		string result = writer.GetTextLiteral(value);
+
+		Assert.That(result, Is.EqualTo("'" + value + "'"));
+	}
+
+	/// <summary>
 	/// Executing standard literals recovers the original text or SQL null.
 	/// </summary>
 	/// <param name="value">The value to round-trip through SQLite.</param>
