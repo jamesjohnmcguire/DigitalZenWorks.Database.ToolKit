@@ -1075,9 +1075,11 @@ public class SqlWriter
 		if (dataItem != null)
 		{
 			bool enclosed = false;
-#if NETSTANDARD2_1_OR_GREATER || NET5_0_OR_GREATER
-			bool beginEscape = dataItem.StartsWith('\'');
-			bool endsEscape = dataItem.EndsWith('\'');
+#if NET5_0_OR_GREATER
+			bool beginEscape =
+				dataItem.StartsWith('\'', StringComparison.Ordinal);
+			bool endsEscape =
+				dataItem.EndsWith('\'', StringComparison.Ordinal);
 #else
 			bool beginEscape = dataItem.StartsWith("\'");
 			bool endsEscape = dataItem.EndsWith("\'");
