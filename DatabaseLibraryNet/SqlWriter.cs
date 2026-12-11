@@ -13,6 +13,7 @@ using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.Globalization;
 using System.IO;
+using System.Reflection;
 using System.Text;
 using System.Text.RegularExpressions;
 
@@ -1075,11 +1076,14 @@ public class SqlWriter
 		if (dataItem != null)
 		{
 			bool enclosed = false;
-#if NET5_0_OR_GREATER
+#if NET11_0_OR_GREATER
 			bool beginEscape =
 				dataItem.StartsWith('\'', StringComparison.Ordinal);
 			bool endsEscape =
 				dataItem.EndsWith('\'', StringComparison.Ordinal);
+#elif NET5_0_OR_GREATER
+			bool beginEscape = dataItem.StartsWith('\'');
+			bool endsEscape = dataItem.EndsWith('\'');
 #else
 			bool beginEscape = dataItem.StartsWith("\'");
 			bool endsEscape = dataItem.EndsWith("\'");
