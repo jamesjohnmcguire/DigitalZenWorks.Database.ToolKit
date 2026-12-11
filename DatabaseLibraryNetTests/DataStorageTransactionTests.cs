@@ -336,10 +336,9 @@ internal sealed class DataStorageTransactionTests
 			operation();
 		}
 		catch (Exception exception) when
-		(
-			exception is SQLiteException or
-			InvalidOperationException or ArgumentException
-		)
+			(exception is ArgumentException or
+			InvalidOperationException or
+			SQLiteException)
 		{
 			error = exception;
 		}
