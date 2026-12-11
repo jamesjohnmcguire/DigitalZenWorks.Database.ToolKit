@@ -861,10 +861,9 @@ public class DataStorage : IDataStorage
 				RollbackActiveTransaction();
 			}
 			catch (Exception exception) when
-			(
-				exception is DbException or
-				InvalidOperationException or ArgumentException
-			)
+				(exception is ArgumentException or
+				DbException or
+				InvalidOperationException)
 			{
 				// Preserve the error from the operation that failed.
 				Log.Error(Strings.Exception + exception);
